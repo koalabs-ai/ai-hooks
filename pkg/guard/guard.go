@@ -314,9 +314,9 @@ func CheckWith(cmd, rulesPath string) (Result, error) {
 }
 
 var (
-	reNoRedact   = regexp.MustCompile(`#\s*noredact\s*$`)
-	reOverrideOK = regexp.MustCompile(`#\s*ai-hooks:\s*ok\s*$`)
-	reRedactPipe = regexp.MustCompile(`(?m)(\|\s*&?\s*(\S*/)?ai-hooks\s+redact\b)|(^\s*(sudo\s+)?(\S*/)?ai-hooks\s+exec\b)`)
+	reNoRedact   = lazyRe(`#\s*noredact\s*$`)
+	reOverrideOK = lazyRe(`#\s*ai-hooks:\s*ok\s*$`)
+	reRedactPipe = lazyRe(`(?m)(\|\s*&?\s*(\S*/)?ai-hooks\s+redact\b)|(^\s*(sudo\s+)?(\S*/)?ai-hooks\s+exec\b)`)
 )
 
 func (e *engine) decide(cmd string, execMode bool) Result {
@@ -448,7 +448,7 @@ func (e *engine) raw(cmd string) Result {
 	return Result{}
 }
 
-func anyLine(re *regexp.Regexp, s string) bool {
+func anyLine(re interface{ MatchString(string) bool }, s string) bool {
 	for _, l := range strings.Split(s, "\n") {
 		if re.MatchString(l) {
 			return true
@@ -460,69 +460,74 @@ func anyLine(re *regexp.Regexp, s string) bool {
 // ---------------------------------------------------------------- structural rules
 
 var (
-	secretName = regexp.MustCompile(`(?i)(PASS|PASSWD|PASSWORD|SECRET|TOKEN|APIKEY|API_KEY|_KEY\b|KEY_|PRIVATE|` +
+	secretName = lazyRe(`(?i)(PASS|PASSWD|PASSWORD|SECRET|TOKEN|APIKEY|API_KEY|_KEY\b|KEY_|PRIVATE|` +
 		`CREDENTIAL|DSN|(?:DATABASE|DB|PG|POSTGRES|REDIS|MONGO|AMQP|BROKER)_?(?:URL|URI))`)
-	notSecretName = regexp.MustCompile(`(?i)^(?:OLD)?PWD$|_(?:PATH|FILE|DIR|NAME|ID)$`)
-	notSecretFile = regexp.MustCompile(`(?i)(example|sample|template|dist)$`)
-	dumpers       = regexp.MustCompile(`(^|[^\w.-])(?:[\w./~$-]*/)?(cat|tac|less|more|head|tail|grep|egrep|fgrep|rg|ugrep|sed|awk|gawk|mawk|` +
+	notSecretName = lazyRe(`(?i)^(?:OLD)?PWD$|_(?:PATH|FILE|DIR|NAME|ID)$`)
+	notSecretFile = lazyRe(`(?i)(example|sample|template|dist)$`)
+	dumpers       = lazyRe(`(^|[^\w.-])(?:[\w./~$-]*/)?(cat|tac|less|more|head|tail|grep|egrep|fgrep|rg|ugrep|sed|awk|gawk|mawk|` +
 		`bat|batcat|strings|xxd|od|hexdump|nl|sort|uniq|column|tr|jq|yq|diff|cmp|comm|join|paste|cut|base64|rev|fold|fmt|pr|zcat|bzcat|xzcat|` +
 		`perl|dd|openssl|gzip|bzip2|xz)([^\w./-]|$)|\bgit\s+(?:show|cat-file)\b`)
-	bareRedirect = regexp.MustCompile(`^\s*<\s*\S+\s*$`)
+	bareRedirect = lazyRe(`^\s*<\s*\S+\s*$`)
 	display      = map[string]bool{"cat": true, "tac": true, "less": true, "more": true, "head": true, "tail": true,
 		"grep": true, "egrep": true, "rg": true, "ugrep": true, "sed": true, "awk": true, "gawk": true,
 		"cut": true, "tr": true, "tee": true, "xxd": true, "od": true, "column": true, "nl": true, "sort": true, "uniq": true}
-	safeSinks = []*regexp.Regexp{
-		regexp.MustCompile(`(?m)(\|\s*&?\s*(\S*/)?ai-hooks\s+redact\b)|(^\s*(sudo\s+)?(\S*/)?ai-hooks\s+exec\b)`),
-		regexp.MustCompile(`\bcut\s+(?:-d\s*['"]?=['"]?\s*)?-f\s*1([^\d,-]|$)`),
-		regexp.MustCompile(`\bcut\s+-f\s*1\s+-d\s*['"]?=['"]?`),
+	safeSinks = []*lazyRegexp{
+		lazyRe(`(?m)(\|\s*&?\s*(\S*/)?ai-hooks\s+redact\b)|(^\s*(sudo\s+)?(\S*/)?ai-hooks\s+exec\b)`),
+		lazyRe(`\bcut\s+(?:-d\s*['"]?=['"]?\s*)?-f\s*1([^\d,-]|$)`),
+		lazyRe(`\bcut\s+-f\s*1\s+-d\s*['"]?=['"]?`),
 		sedNamesOnly,
-		regexp.MustCompile(`\bawk\s+-F\s*['"]?=['"]?\s+['"]\{\s*print\s+\$1\s*\}`),
-		regexp.MustCompile(`\b(?:wc|sha256sum|sha1sum|md5sum|b2sum)\b`),
-		regexp.MustCompile(`\bgrep\s+(?:-[a-zA-Z]*[clLq][a-zA-Z]*\b|--count|--files-with(?:out)?-matches|--quiet)`),
-		regexp.MustCompile(`(^|[^2\d])>\s*/dev/null(\s|$)`),
+		lazyRe(`\bawk\s+-F\s*['"]?=['"]?\s+['"]\{\s*print\s+\$1\s*\}`),
+		lazyRe(`\b(?:wc|sha256sum|sha1sum|md5sum|b2sum)\b`),
+		lazyRe(`\bgrep\s+(?:-[a-zA-Z]*[clLq][a-zA-Z]*\b|--count|--files-with(?:out)?-matches|--quiet)`),
+		lazyRe(`(^|[^2\d])>\s*/dev/null(\s|$)`),
 	}
-	leakTee       = regexp.MustCompile(`\btee\s+(?:-\w+\s+)*/dev/(?:stderr|stdout|tty|fd/[12])\b`)
-	grepNamesOnly = regexp.MustCompile(`\bgrep\s+[^|]*-[a-zA-Z]*o[a-zA-Z]*\s+(?:-E\s+)?['"]([^'"]*)['"]`)
-	namesOnlyBad  = regexp.MustCompile(`\.|\\[SK]|\[\^|=.`)
-	sedInplace    = regexp.MustCompile(`\bsed\s+(?:-[a-zA-Z]*\s+)*-i`)
-	xtrace        = regexp.MustCompile(`\bset\s+(?:-[a-zA-Z]*x|-o\s+xtrace)|\b(?:ba|z|da)?sh\s+-[a-zA-Z]*x`)
-	echoVar       = regexp.MustCompile(`(^|[^\w-])(?:echo|printf)\b[^|;&]*?\$(\{)?(#)?([A-Za-z_][A-Za-z0-9_]*)([^}]*\})?`)
-	curlVerbose   = regexp.MustCompile(`(^|[^\w-])(--verbose\b|-[a-zA-Z]*v[a-zA-Z]*)([^\w-]|$)`)
-	curlFlagVal   = regexp.MustCompile(`(?:-H\s*|--header(?:=|\s+)|-u\s*|--user(?:=|\s+)|--oauth2-bearer(?:=|\s+))('[^']*'|"(?:\\.|[^"\\])*"|\S+)`)
-	stderrNull    = regexp.MustCompile(`[2&]>\s*/dev/null(\s|$)`)
-	heredocHead   = regexp.MustCompile(`<<-?\s*(['"]?)(\w+)(['"]?)[^\n]*\n`)
-	heredocExec   = regexp.MustCompile(`(?:\bssh\b|\b(?:ba|z|da)?sh\b)[^\n<|;&]*$`)
-	echoSubst     = regexp.MustCompile(`(^|[^\w-])(?:echo|printf)\b[^|;&\n]*?\$\(`)
-	quoted        = regexp.MustCompile(`'[^']*'|"(?:\\.|[^"\\])*"`)
-	remoteSQ      = regexp.MustCompile(`(?s)(?:\bssh\b[^'"|]*?|\b(?:ba|z|da)?sh\s+-[a-z]*c\s+)(')(.+)'`)
-	remoteDQ      = regexp.MustCompile(`(?s)(?:\bssh\b[^'"|]*?|\b(?:ba|z|da)?sh\s+-[a-z]*c\s+)(")(.+)"`)
+	leakTee       = lazyRe(`\btee\s+(?:-\w+\s+)*/dev/(?:stderr|stdout|tty|fd/[12])\b`)
+	grepNamesOnly = lazyRe(`\bgrep\s+[^|]*-[a-zA-Z]*o[a-zA-Z]*\s+(?:-E\s+)?['"]([^'"]*)['"]`)
+	namesOnlyBad  = lazyRe(`\.|\\[SK]|\[\^|=.`)
+	sedInplace    = lazyRe(`\bsed\s+(?:-[a-zA-Z]*\s+)*-i`)
+	xtrace        = lazyRe(`\bset\s+(?:-[a-zA-Z]*x|-o\s+xtrace)|\b(?:ba|z|da)?sh\s+-[a-zA-Z]*x`)
+	echoVar       = lazyRe(`(^|[^\w-])(?:echo|printf)\b[^|;&]*?\$(\{)?(#)?([A-Za-z_][A-Za-z0-9_]*)([^}]*\})?`)
+	curlVerbose   = lazyRe(`(^|[^\w-])(--verbose\b|-[a-zA-Z]*v[a-zA-Z]*)([^\w-]|$)`)
+	curlFlagVal   = lazyRe(`(?:-H\s*|--header(?:=|\s+)|-u\s*|--user(?:=|\s+)|--oauth2-bearer(?:=|\s+))('[^']*'|"(?:\\.|[^"\\])*"|\S+)`)
+	stderrNull    = lazyRe(`[2&]>\s*/dev/null(\s|$)`)
+	heredocHead   = lazyRe(`<<-?\s*(['"]?)(\w+)(['"]?)[^\n]*\n`)
+	heredocExec   = lazyRe(`(?:\bssh\b|\b(?:ba|z|da)?sh\b)[^\n<|;&]*$`)
+	echoSubst     = lazyRe(`(^|[^\w-])(?:echo|printf)\b[^|;&\n]*?\$\(`)
+	quoted        = lazyRe(`'[^']*'|"(?:\\.|[^"\\])*"`)
+	remoteSQ      = lazyRe(`(?s)(?:\bssh\b[^'"|]*?|\b(?:ba|z|da)?sh\s+-[a-z]*c\s+)(')(.+)'`)
+	remoteDQ      = lazyRe(`(?s)(?:\bssh\b[^'"|]*?|\b(?:ba|z|da)?sh\s+-[a-z]*c\s+)(")(.+)"`)
 	// --exclude=X never reads X; --include=GLOB only filters (a literal --include=.env is still a secret file)
-	excludeFlag   = regexp.MustCompile(`--exclude(?:-dir)?=\S+|--include(?:-dir)?=\S*[*?\[]\S*`)
-	envAssign     = regexp.MustCompile(`^[A-Za-z_]\w*=`)
-	dockerExecEnv = regexp.MustCompile(`\bdocker\s+(?:exec|compose\s+exec)\b[^|]*\s(?:env|printenv)\s*['"]?\s*$`)
-	printenvName  = regexp.MustCompile(`\bprintenv\s+([A-Za-z_]\w*)`)
-	dockerInspect = regexp.MustCompile(`\bdocker\s+(?:container\s+)?inspect\b`)
-	fmtFlag       = regexp.MustCompile(`\s(?:-f|--format)[\s=]`)
-	dumpFlag      = regexp.MustCompile(`\s-[a-z]*p\b`)
-	setAlone      = regexp.MustCompile(`^\s*set\s*$`)
-	envAlone      = regexp.MustCompile(`^\s*(?:sudo\s+)?(?:\S*/)?env\s*$`)
-	sysShowHead   = regexp.MustCompile(`\bsystemctl\b[^|]*?\bshow\b`)
-	sysProp       = regexp.MustCompile(`(?:-p\s*|--property=)(\S*)`)
-	bgOp          = regexp.MustCompile(`(^|[^>&])&($|[^&])`)
-	varRef        = regexp.MustCompile(`\$\{?([A-Za-z_]\w*)`)
-	dollarBrace   = regexp.MustCompile(`\\([$"` + "`" + `\\])`)
-	singleQ       = regexp.MustCompile(`'[^']*'`)
+	excludeFlag   = lazyRe(`--exclude(?:-dir)?=\S+|--include(?:-dir)?=\S*[*?\[]\S*`)
+	envAssign     = lazyRe(`^[A-Za-z_]\w*=`)
+	dockerExecEnv = lazyRe(`\bdocker\s+(?:exec|compose\s+exec)\b[^|]*\s(?:env|printenv)\s*['"]?\s*$`)
+	printenvName  = lazyRe(`\bprintenv\s+([A-Za-z_]\w*)`)
+	dockerInspect = lazyRe(`\bdocker\s+(?:container\s+)?inspect\b`)
+	fmtFlag       = lazyRe(`\s(?:-f|--format)[\s=]`)
+	dumpFlag      = lazyRe(`\s-[a-z]*p\b`)
+	setAlone      = lazyRe(`^\s*set\s*$`)
+	envAlone      = lazyRe(`^\s*(?:sudo\s+)?(?:\S*/)?env\s*$`)
+	sysShowHead   = lazyRe(`\bsystemctl\b[^|]*?\bshow\b`)
+	sysProp       = lazyRe(`(?:-p\s*|--property=)(\S*)`)
+	bgOp          = lazyRe(`(^|[^>&])&($|[^&])`)
+	varRef        = lazyRe(`\$\{?([A-Za-z_]\w*)`)
+	dollarBrace   = lazyRe(`\\([$"` + "`" + `\\])`)
+	singleQ       = lazyRe(`'[^']*'`)
 )
 
 // sedNamesOnly: `sed 's/=.*/X/'` style, the SAME delimiter three times (RE2 has no
 // backreference, so one alternative per delimiter): the value after = is cut away.
-var sedNamesOnly = func() *regexp.Regexp {
+var sedNamesOnly = func() *lazyRegexp {
 	var alts []string
 	for _, d := range []string{`/`, `#`, `\|`, `,`, `:`, `@`, `!`, `%`, `~`} {
 		alts = append(alts, `s`+d+`=\.\*`+d+`[^'"\s;]*`+d)
 	}
-	return regexp.MustCompile(`\bsed\s+(?:-[Er]\s+)?['"]?(?:` + strings.Join(alts, "|") + `)g?['"]?(\s|$)`)
+	return lazyRe(`\bsed\s+(?:-[Er]\s+)?['"]?(?:` + strings.Join(alts, "|") + `)g?['"]?(\s|$)`)
 }()
+
+var (
+	reToFile   = lazyRe(`(?:^|[^0-9&])>>?\s*[^&\s]`)
+	reDeclareX = lazyRe(`^\s*(declare|typeset)\s+-[a-z]*x[a-z]*\s*$`)
+)
 
 const maxDepth = 4
 
@@ -791,7 +796,7 @@ func (e *engine) check(cmd string, depth int) (string, string) {
 					if hasNext {
 						nxt = cmdWord(pipe[k+1])
 					}
-					toFile := regexp.MustCompile(`(?:^|[^0-9&])>>?\s*[^&\s]`).MatchString(stB[m[1]:])
+					toFile := reToFile.MatchString(stB[m[1]:])
 					if (!hasNext || display[nxt]) && !toFile && (!safe || e.execMode) {
 						return "echo-secret-var", "prints $" + name
 					}
@@ -828,7 +833,7 @@ func (e *engine) check(cmd string, depth int) (string, string) {
 						return "dump-env", "docker inspect prints Config.Env"
 					}
 				}
-				if (w == "declare" || w == "typeset" || w == "export") && (dumpFlag.MatchString(st) || len(strings.Fields(st)) == 1 || regexp.MustCompile(`^\s*(declare|typeset)\s+-[a-z]*x[a-z]*\s*$`).MatchString(st)) || setAlone.MatchString(st) {
+				if (w == "declare" || w == "typeset" || w == "export") && (dumpFlag.MatchString(st) || len(strings.Fields(st)) == 1 || reDeclareX.MatchString(st)) || setAlone.MatchString(st) {
 					return "dump-env", "dumping shell variables"
 				}
 				if h := sysShowHead.FindStringIndex(st); h != nil {
@@ -924,7 +929,7 @@ func findRemote(st string) []int {
 	return a
 }
 
-var xargsRe = regexp.MustCompile(`\bxargs\b`)
+var xargsRe = lazyRe(`\bxargs\b`)
 
 // xargsRead: `echo .env | xargs cat` - the file name and the reader are in different stages.
 func (e *engine) xargsRead(pipe []string, whole string) (string, string) {
