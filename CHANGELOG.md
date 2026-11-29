@@ -7,6 +7,16 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 - **pi coding agent.** `ai-hooks install pi` writes an extension to `~/.pi/agent/extensions/ai-hooks.ts` (or `.pi/extensions/` with `--project`; honours `PI_CODING_AGENT_DIR`). It blocks risky `bash` commands and redacts the result of every tool, so pi's own `read`, `grep`, `find` and `ls` output is covered too. Verified on pi 0.72.1 in a live session.
 - **`ai-hooks status`.** Lists the agents found on `PATH` and, for each one, whether the ai-hooks hooks are in place (user config, and the project's with `--project`) and whether the binary they run still exists. `--all` shows every harness, `--json` for scripts; exit 1 when an agent is unprotected or a hook is broken.
+- **Importable packages.** `internal/guard` and `internal/redact` moved to `pkg/guard` and `pkg/redact` so other programs can embed them in-process (no extra process start). The CLI is unchanged.
+- **Guard API.** `guard.NewChecker(rulesPath, extra *Config)` and `Checker.Check(cmd, Options)`; `Options{Cwd, StructuralOnly, NoOverride, Strict}` (see `docs/EMBEDDING.md`).
+- **New rule `protected-path`** (opt-in via `protected_paths` in the rules file or `Config`): refuses any command that touches a listed path, by real path (symlinks, `~`, `$HOME`, relative paths, a `cd` earlier on the line), unless the command is path-only, trusted, or a names-only reader. New rules-file keys: `protected_paths`, `protected_copy_only`, `protected_trusted_commands`, `protected_trusted_roots`, `not_secret_files`.
+- **Aliases.** With `Options.Cwd`, a symlink that resolves to a secrets file is treated as that file.
+
+### Fixed
+- A `sed 's/=.*@/=@/'` that keeps part of the value is no longer a safe sink (the three delimiters must be the same character); `--include=GLOB` is a filter, not a file (a literal `--include=.env` still counts); an empty rules file is not an error.
+
+### Notes
+- Compatibility: `redact` output unchanged; default decisions unchanged except the two fixes above.
 
 ## [0.1.0] - 2026-11-14
 

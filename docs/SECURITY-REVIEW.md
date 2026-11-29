@@ -1,12 +1,12 @@
 # Security review before the first release
 
-Date: 2026-11-13. Scope: every package (`cmd/`, `internal/redact`, `internal/guard`, `internal/adapters`, `internal/mcp`, `internal/report`), `install.sh`, `action.yml`, the workflows, `Dockerfile`, the packaging files and the documentation claims. This is a summary; the raw reviewer output and the working notes are kept privately because some of the early findings describe bypasses that were not yet fixed when they were written.
+Date: 2026-11-13. Scope: every package (`cmd/`, `pkg/redact`, `pkg/guard`, `internal/adapters`, `internal/mcp`, `internal/report`), `install.sh`, `action.yml`, the workflows, `Dockerfile`, the packaging files and the documentation claims. This is a summary; the raw reviewer output and the working notes are kept privately because some of the early findings describe bypasses that were not yet fixed when they were written.
 
 ## Method
 
 1. **Two independent model reviews**, package by package, with the same checklist (command injection, unsafe file writes in `install`, regex complexity, redaction and guard bypasses, leakage by the tool itself, supply chain, MCP, claims stronger than the code): **GLM-5.3** (66 findings) and **MiniMax-M3** (90 findings, 5 rated high). Model output was treated as claims to verify, not as truth: every finding was reproduced, reasoned through, or dismissed.
 2. **Static tools, run for real:** `go vet`, `staticcheck`, `gosec` (51 issues), `govulncheck`, `semgrep` with `--metrics=off` and the golang, secrets, GitHub Actions and Dockerfile rule packs (4 findings; rules were fetched, no code was uploaded anywhere), `actionlint`, `shellcheck`, `gitleaks` over the working tree and the full history.
-3. **Adversarial tests written first** (`internal/redact/security_test.go`, `internal/guard/security_test.go`, adapters, MCP, end-to-end): ANSI colour codes, zero-width characters, CRLF, JSON and URL escapes, UTF-16 and BOM input, truncated and unterminated private keys, partial writes at every chunk size, very long lines, binary and hostile input, about 130 guard bypass and safe-form cases, pathological commands, comments that pretend a command is safe, override injection, symlinks and clobbering in `install`, process-group timeouts, and a run of the whole binary with networking disabled.
+3. **Adversarial tests written first** (`pkg/redact/security_test.go`, `pkg/guard/security_test.go`, adapters, MCP, end-to-end): ANSI colour codes, zero-width characters, CRLF, JSON and URL escapes, UTF-16 and BOM input, truncated and unterminated private keys, partial writes at every chunk size, very long lines, binary and hostile input, about 130 guard bypass and safe-form cases, pathological commands, comments that pretend a command is safe, override injection, symlinks and clobbering in `install`, process-group timeouts, and a run of the whole binary with networking disabled.
 
 ## Result
 

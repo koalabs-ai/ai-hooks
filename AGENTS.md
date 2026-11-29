@@ -76,9 +76,9 @@ export BASH_ENV=~/.config/ai-hooks/shell.sh     # non-interactive bash used by a
 ## 2. Working on this repository
 
 - Go 1.22 or newer, standard library only, no cgo. `make test` (vet, gofmt check, tests), `make selftest` (runs the bundled corpus), `make cross` (static binaries).
-- Layout: `cmd/ai-hooks` CLI; `internal/redact` detectors; `internal/guard` rules (`rules.json` embedded) and the shell-aware analysis; `internal/adapters` hook protocols and `install`; `internal/mcp` MCP server; `internal/report` text/JSON/SARIF; `corpus/` fake secrets (templates, expanded at test time).
-- A new detector needs a positive case and a negative case in `corpus/`, and an entry in `internal/redact/explain.go` (or the `desc` field in `extra.go`). `ai-hooks test` must report no missed secret and no new false alarm.
-- A new guard rule is data: add it to `internal/guard/rules.json` with a test in `internal/guard/rules_test.go` (one command that must be blocked, one near-miss that must pass).
+- Layout: `cmd/ai-hooks` CLI; `pkg/redact` detectors (importable); `pkg/guard` rules (`rules.json` embedded) and the shell-aware analysis; `internal/adapters` hook protocols and `install`; `internal/mcp` MCP server; `internal/report` text/JSON/SARIF; `corpus/` fake secrets (templates, expanded at test time).
+- A new detector needs a positive case and a negative case in `corpus/`, and an entry in `pkg/redact/explain.go` (or the `desc` field in `extra.go`). `ai-hooks test` must report no missed secret and no new false alarm.
+- A new guard rule is data: add it to `pkg/guard/rules.json` with a test in `pkg/guard/rules_test.go` (one command that must be blocked, one near-miss that must pass).
 - The guard fails open and the redactor never fails the pipeline: keep it that way. Do not add network access or non-stdlib dependencies.
 - Behaviour of the original detectors is pinned by `AI_HOOKS_PARITY=1`; see `docs/PARITY.md`.
 - Docs: `docs/DESIGN.md`, `docs/SECURITY-MODEL.md`, `docs/STANDARDS.md`, `docs/DETECTORS.md`.

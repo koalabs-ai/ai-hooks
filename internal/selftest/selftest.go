@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/koalabs-ai/ai-hooks/corpus"
-	"github.com/koalabs-ai/ai-hooks/internal/redact"
+	"github.com/koalabs-ai/ai-hooks/pkg/redact"
 )
 
 // Result is the outcome of one run.
