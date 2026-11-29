@@ -12,6 +12,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - **New rule `protected-path`** (opt-in via `protected_paths` in the rules file or `Config`): refuses any command that touches a listed path, by real path (symlinks, `~`, `$HOME`, relative paths, a `cd` earlier on the line), unless the command is path-only, trusted, or a names-only reader. New rules-file keys: `protected_paths`, `protected_copy_only`, `protected_trusted_commands`, `protected_trusted_roots`, `not_secret_files`.
 - **Aliases.** With `Options.Cwd`, a symlink that resolves to a secrets file is treated as that file.
 
+### Changed
+- **Start-up.** The fixed patterns are compiled on first use, not at program start: a program that imports `pkg/guard` pays nothing in the runs that never call it (about 4 ms saved per process).
+
 ### Fixed
 - A `sed 's/=.*@/=@/'` that keeps part of the value is no longer a safe sink (the three delimiters must be the same character); `--include=GLOB` is a filter, not a file (a literal `--include=.env` still counts); an empty rules file is not an error.
 

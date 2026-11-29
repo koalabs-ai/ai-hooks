@@ -33,15 +33,15 @@ type ProtectedPath struct {
 type protPath struct{ m, u *regexp.Regexp }
 
 var (
-	pathToken   = regexp.MustCompile(`[~$./\p{L}\p{N}_@%+=,:{}*?\[\]-]*[/~][~$./\p{L}\p{N}_@%+=,:{}*?\[\]-]*|[\p{L}\p{N}_.-]*\.env(?:\.[\p{L}\p{N}_-]+)?\b`)
-	envFile     = regexp.MustCompile(`(?:^|/)[\p{L}\p{N}_.-]*\.env(?:\.[\p{L}\p{N}_-]+)?$`)
-	interpHD    = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_-])(?:python3?|node|perl|ruby|php|lua|(?:ba|z|da)?sh)\b[^\n|;&]*<<`)
-	cdStage     = regexp.MustCompile(`^\s*cd\s+(\S+)`)
-	varAssign   = regexp.MustCompile(`^\s*(?:export\s+)?[A-Za-z_]\w*=`)
-	dashCArg    = regexp.MustCompile(`\s-c\s`)
-	findExec    = regexp.MustCompile(`\s-(?:exec|execdir|ok|okdir|fprint\w*|fls|delete)\b`)
-	xargsPipe   = regexp.MustCompile(`\|\s*xargs`)
-	envAssignRe = regexp.MustCompile(`^[A-Za-z_]\w*=`)
+	pathToken   = lazyRe(`[~$./\p{L}\p{N}_@%+=,:{}*?\[\]-]*[/~][~$./\p{L}\p{N}_@%+=,:{}*?\[\]-]*|[\p{L}\p{N}_.-]*\.env(?:\.[\p{L}\p{N}_-]+)?\b`)
+	envFile     = lazyRe(`(?:^|/)[\p{L}\p{N}_.-]*\.env(?:\.[\p{L}\p{N}_-]+)?$`)
+	interpHD    = lazyRe(`(?:^|[^\p{L}\p{N}_-])(?:python3?|node|perl|ruby|php|lua|(?:ba|z|da)?sh)\b[^\n|;&]*<<`)
+	cdStage     = lazyRe(`^\s*cd\s+(\S+)`)
+	varAssign   = lazyRe(`^\s*(?:export\s+)?[A-Za-z_]\w*=`)
+	dashCArg    = lazyRe(`\s-c\s`)
+	findExec    = lazyRe(`\s-(?:exec|execdir|ok|okdir|fprint\w*|fls|delete)\b`)
+	xargsPipe   = lazyRe(`\|\s*xargs`)
+	envAssignRe = lazyRe(`^[A-Za-z_]\w*=`)
 
 	envCopiers = set("cp", "ln", "rsync", "scp", "install", "tar", "zip", "dd", "base64", "xxd", "curl", "wget")
 	pathOnly   = set("ls", "stat", "test", "[", "[[", "readlink", "realpath", "wc", "du", "df", "cd", "pwd", "touch", "mkdir", "chmod", "chown",
