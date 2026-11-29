@@ -17,11 +17,11 @@ import (
 	"syscall"
 
 	"github.com/koalabs-ai/ai-hooks/internal/adapters"
-	"github.com/koalabs-ai/ai-hooks/internal/guard"
 	"github.com/koalabs-ai/ai-hooks/internal/mcp"
-	"github.com/koalabs-ai/ai-hooks/internal/redact"
 	"github.com/koalabs-ai/ai-hooks/internal/report"
 	"github.com/koalabs-ai/ai-hooks/internal/selftest"
+	"github.com/koalabs-ai/ai-hooks/pkg/guard"
+	"github.com/koalabs-ai/ai-hooks/pkg/redact"
 )
 
 var version = "0.1.0-dev"

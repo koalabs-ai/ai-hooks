@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/koalabs-ai/ai-hooks/internal/guard"
-	"github.com/koalabs-ai/ai-hooks/internal/redact"
+	"github.com/koalabs-ai/ai-hooks/pkg/guard"
+	"github.com/koalabs-ai/ai-hooks/pkg/redact"
 )
 
 // Harness describes one supported integration.

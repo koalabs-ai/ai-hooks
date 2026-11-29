@@ -8,7 +8,7 @@ import (
 	"io"
 	"sort"
 
-	"github.com/koalabs-ai/ai-hooks/internal/redact"
+	"github.com/koalabs-ai/ai-hooks/pkg/redact"
 )
 
 // File is the findings of one scanned input.
