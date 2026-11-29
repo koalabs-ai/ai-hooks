@@ -1,6 +1,6 @@
 # Parity with the original shape detectors
 
-The first 36 detectors of `ai-hooks redact` are a Go port of a Python implementation (`re`-based) that had been in daily use. Go's RE2 has no lookaround, so every lookbehind and lookahead was rebuilt as an explicit check (see the comment at the top of `internal/redact/redact.go`). The claim is "byte-identical output **in compatibility mode**", and it was checked, not assumed.
+The first 36 detectors of `ai-hooks redact` are a Go port of a Python implementation (`re`-based) that had been in daily use. Go's RE2 has no lookaround, so every lookbehind and lookahead was rebuilt as an explicit check (see the comment at the top of `pkg/redact/redact.go`). The claim is "byte-identical output **in compatibility mode**", and it was checked, not assumed.
 
 ## Compatibility mode
 

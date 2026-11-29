@@ -7,7 +7,7 @@ Thanks for helping. The most useful contributions are small and come with a test
 **A missed secret.** A credential format ai-hooks does not catch.
 1. Add a line to `corpus/positive.jsonl` with a FAKE value. Use the vendor's documented example if there is one; otherwise a template: `[[` and `]]` mark the secret, and `{{alnum:24}}`, `{{hexl:32}}`, `{{b64url:40}}`, `{{digits:10}}`, `{{upper:16}}`, `{{b64:30}}` expand to deterministic pseudo-random characters. This keeps secret-shaped literals out of the repository.
 2. Run `make selftest`: the new line should show as missed.
-3. Add the detector to the table in `internal/redact/extra.go` (pattern, description, and a `needs` literal so it is skipped on text that cannot match). Prefer a provider prefix to a generic shape. Then run `make docs` to refresh `docs/DETECTORS.md` and `docs/DETECTION.md`.
+3. Add the detector to the table in `pkg/redact/extra.go` (pattern, description, and a `needs` literal so it is skipped on text that cannot match). Prefer a provider prefix to a generic shape. Then run `make docs` to refresh `docs/DETECTORS.md` and `docs/DETECTION.md`.
 4. Add at least one negative case in `corpus/negative.jsonl` for the nearest harmless text, then run `make test`.
 
 **A false alarm.** Something harmless was redacted or blocked. Add it to `corpus/negative.jsonl`, make it pass, and make sure no positive case stops passing. If the fix would lose real detections, record it as `"known_false_alarm": true` with a note, which is the honest option.

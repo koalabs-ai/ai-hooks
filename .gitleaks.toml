@@ -10,7 +10,7 @@ description = "intentional fakes"
 paths = [
   '''^corpus/''',
   '''^internal/.*_test\.go$''',
-  '''^internal/redact/extra\.go$''',   # detector descriptions that quote token prefixes
+  '''^pkg/redact/extra\.go$''',   # detector descriptions that quote token prefixes
   '''^docs/.*\.md$''',
   '''^README\.md$''',
   '''^demo/record\.py$''',

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/koalabs-ai/ai-hooks/blob/main/internal/guard/rules.schema.json",
+  "$id": "https://github.com/koalabs-ai/ai-hooks/blob/main/pkg/guard/rules.schema.json",
   "title": "ai-hooks rules file",
   "description": "Optional user rules, merged on top of the built-in defaults. Location: $AI_HOOKS_RULES or <config dir>/ai-hooks/rules.json.",
   "type": "object",

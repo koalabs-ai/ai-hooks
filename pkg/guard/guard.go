@@ -21,6 +21,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"unicode"
 )
 
 //go:embed rules.json
@@ -41,9 +42,21 @@ type Config struct {
 	Version     int      `json:"version"`
 	RedactRules []Rule   `json:"redact_rules"`
 	SecretPaths []string `json:"secret_paths"` // extra regex alternatives for "a file that holds secrets"
-	Disable     []string `json:"disable"`      // rule ids to switch off
-	Allow       []string `json:"allow"`        // a command matching any of these regexes is allowed
-	Redactors   []string `json:"redactors"`    // extra regexes that mean "this command is piped through a redactor"
+	// ProtectedPaths are regexes for paths an agent must not touch at all, tested
+	// against the path as written and against its real path (see Options.Cwd).
+	ProtectedPaths []ProtectedPath `json:"protected_paths"`
+	// ProtectedCopyOnly: paths (RE2) that only copiers/exfiltrators (cp, scp, curl, base64...) may not touch;
+	// printing them is the business of the print-secret-file rule.
+	ProtectedCopyOnly []string `json:"protected_copy_only"`
+	// ProtectedTrustedCommands may take a protected path as an argument (command words, e.g. your own vault tool).
+	ProtectedTrustedCommands []string `json:"protected_trusted_commands"`
+	// ProtectedTrustedRoots: a script under one of these directories, run by python/bash/sh with the protected path as an argument, is trusted.
+	ProtectedTrustedRoots []string `json:"protected_trusted_roots"`
+	// NotSecretFiles are extra RE2 patterns for names that are never secret (templates, registries).
+	NotSecretFiles []string `json:"not_secret_files"`
+	Disable        []string `json:"disable"`   // rule ids to switch off
+	Allow          []string `json:"allow"`     // a command matching any of these regexes is allowed
+	Redactors      []string `json:"redactors"` // extra regexes that mean "this command is piped through a redactor"
 }
 
 // Result is the guard's verdict for one command.
@@ -88,15 +101,22 @@ func RegisterCatalog(lang string, c map[string]string) { catalogs[lang] = c }
 // ---------------------------------------------------------------- engine
 
 type engine struct {
-	cfg        Config
-	rules      []Rule
-	disabled   map[string]bool
-	allow      []*regexp.Regexp
-	redactors  []*regexp.Regexp
-	secretFile *regexp.Regexp
-	mu         sync.Mutex // decide() keeps per-call state in the engine: one at a time
-	budget     int        // bytes of analysis left for this command; pathological input fails open
-	execMode   bool       // the command runs under ai-hooks exec: all of its output is redacted
+	cfg            Config
+	rules          []Rule
+	disabled       map[string]bool
+	allow          []*regexp.Regexp
+	redactors      []*regexp.Regexp
+	secretFile     *regexp.Regexp
+	mu             sync.Mutex // decide() keeps per-call state in the engine: one at a time
+	budget         int        // bytes of analysis left for this command; pathological input fails open
+	execMode       bool       // the command runs under ai-hooks exec: all of its output is redacted
+	opts           Options    // per-call options (set under mu)
+	keepComments   bool
+	protected      []protPath
+	notSecretExtra []*regexp.Regexp
+	copyOnly       []*regexp.Regexp
+	houseCmd       map[string]bool
+	houseRoots     []string
 }
 
 var (
@@ -124,14 +144,18 @@ func getEngine() (*engine, error) {
 	return eng, engErr
 }
 
-func newEngine(userPath string) (*engine, error) {
+func newEngine(userPath string) (*engine, error) { return newEngineExtra(userPath, nil) }
+
+// newEngineExtra builds an engine from the embedded rules, the optional user
+// file at userPath and, last, an in-process Config (for embedders).
+func newEngineExtra(userPath string, extra *Config) (*engine, error) {
 	var cfg Config
 	if err := json.Unmarshal(defaultRules, &cfg); err != nil {
 		return nil, err
 	}
 	var warn error
 	if userPath != "" {
-		if b, err := os.ReadFile(userPath); err == nil {
+		if b, err := os.ReadFile(userPath); err == nil && len(bytes.TrimSpace(b)) > 0 {
 			var u Config
 			dec := json.NewDecoder(bytes.NewReader(b))
 			dec.DisallowUnknownFields()
@@ -146,11 +170,28 @@ func newEngine(userPath string) (*engine, error) {
 			{
 				cfg.RedactRules = append(cfg.RedactRules, u.RedactRules...)
 				cfg.SecretPaths = append(cfg.SecretPaths, u.SecretPaths...)
+				cfg.ProtectedPaths = append(cfg.ProtectedPaths, u.ProtectedPaths...)
+				cfg.ProtectedCopyOnly = append(cfg.ProtectedCopyOnly, u.ProtectedCopyOnly...)
+				cfg.ProtectedTrustedCommands = append(cfg.ProtectedTrustedCommands, u.ProtectedTrustedCommands...)
+				cfg.ProtectedTrustedRoots = append(cfg.ProtectedTrustedRoots, u.ProtectedTrustedRoots...)
+				cfg.NotSecretFiles = append(cfg.NotSecretFiles, u.NotSecretFiles...)
 				cfg.Disable = append(cfg.Disable, u.Disable...)
 				cfg.Allow = append(cfg.Allow, u.Allow...)
 				cfg.Redactors = append(cfg.Redactors, u.Redactors...)
 			}
 		}
+	}
+	if extra != nil {
+		cfg.RedactRules = append(cfg.RedactRules, extra.RedactRules...)
+		cfg.SecretPaths = append(cfg.SecretPaths, extra.SecretPaths...)
+		cfg.ProtectedPaths = append(cfg.ProtectedPaths, extra.ProtectedPaths...)
+		cfg.ProtectedCopyOnly = append(cfg.ProtectedCopyOnly, extra.ProtectedCopyOnly...)
+		cfg.ProtectedTrustedCommands = append(cfg.ProtectedTrustedCommands, extra.ProtectedTrustedCommands...)
+		cfg.ProtectedTrustedRoots = append(cfg.ProtectedTrustedRoots, extra.ProtectedTrustedRoots...)
+		cfg.NotSecretFiles = append(cfg.NotSecretFiles, extra.NotSecretFiles...)
+		cfg.Disable = append(cfg.Disable, extra.Disable...)
+		cfg.Allow = append(cfg.Allow, extra.Allow...)
+		cfg.Redactors = append(cfg.Redactors, extra.Redactors...)
 	}
 	e := &engine{cfg: cfg, disabled: map[string]bool{}}
 	for _, d := range cfg.Disable {
@@ -190,6 +231,41 @@ func newEngine(userPath string) (*engine, error) {
 	for _, a := range cfg.Redactors {
 		if re, err := regexp.Compile(a); err == nil {
 			e.redactors = append(e.redactors, re)
+		} else {
+			warn = err
+		}
+	}
+	e.houseCmd = map[string]bool{}
+	for _, c := range cfg.ProtectedTrustedCommands {
+		e.houseCmd[c] = true
+	}
+	e.houseRoots = cfg.ProtectedTrustedRoots
+	for _, pp := range cfg.ProtectedPaths {
+		m, err := regexp.Compile(pp.Match)
+		if err != nil {
+			warn = err
+			continue
+		}
+		x := protPath{m: m}
+		if pp.Unless != "" {
+			if u, err := regexp.Compile(pp.Unless); err == nil {
+				x.u = u
+			} else {
+				warn = err
+			}
+		}
+		e.protected = append(e.protected, x)
+	}
+	for _, c := range cfg.ProtectedCopyOnly {
+		if re, err := regexp.Compile(c); err == nil {
+			e.copyOnly = append(e.copyOnly, re)
+		} else {
+			warn = err
+		}
+	}
+	for _, c := range cfg.NotSecretFiles {
+		if re, err := regexp.Compile(c); err == nil {
+			e.notSecretExtra = append(e.notSecretExtra, re)
 		} else {
 			warn = err
 		}
@@ -243,9 +319,14 @@ var (
 	reRedactPipe = regexp.MustCompile(`(?m)(\|\s*&?\s*(\S*/)?ai-hooks\s+redact\b)|(^\s*(sudo\s+)?(\S*/)?ai-hooks\s+exec\b)`)
 )
 
-func (e *engine) decide(cmd string, execMode bool) (res Result) {
+func (e *engine) decide(cmd string, execMode bool) Result {
+	return e.decideOpts(cmd, execMode, Options{})
+}
+
+func (e *engine) decideOpts(cmd string, execMode bool, o Options) (res Result) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	e.opts = o
 	defer func() {
 		if recover() != nil { // fail open
 			res = Result{}
@@ -257,7 +338,7 @@ func (e *engine) decide(cmd string, execMode bool) (res Result) {
 		}
 	}
 	over := ""
-	if os.Getenv("AI_HOOKS_NO_OVERRIDE") == "1" {
+	if os.Getenv("AI_HOOKS_NO_OVERRIDE") == "1" || o.NoOverride {
 		// strict mode: no comment can switch the guard off
 	} else if reOverrideOK.MatchString(cmd) {
 		over = "ok"
@@ -269,7 +350,7 @@ func (e *engine) decide(cmd string, execMode bool) (res Result) {
 	if len(cmd) > 4<<20 { // too big to analyse: fail open, like any internal limit
 		return Result{}
 	}
-	r := e.raw(cmd)
+	r := e.rawViews(cmd)
 	if r.Blocked && over != "" {
 		r.Blocked = false
 		r.Overridden = over
@@ -277,10 +358,66 @@ func (e *engine) decide(cmd string, execMode bool) (res Result) {
 	return r
 }
 
+// rawViews runs raw once, or, with Options.Strict, over every reading of the text
+// (comments stripped or kept, Unicode spaces as they are or as plain spaces) and
+// blocks if any reading blocks: the union is never looser than the original
+// guards, which scanned comment text and treated NBSP & co. as whitespace.
+func (e *engine) rawViews(cmd string) Result {
+	e.keepComments = false
+	r := e.raw(cmd)
+	if !e.opts.Strict {
+		return r
+	}
+	norm := normalizeSpaces(cmd)
+	for _, v := range []struct {
+		keep bool
+		text string
+	}{{false, norm}, {true, cmd}, {true, norm}} {
+		if r.Blocked || (v.text == cmd && !v.keep) {
+			continue
+		}
+		if v.keep && !strings.Contains(cmd, "#") && v.text == cmd {
+			continue
+		}
+		e.keepComments = v.keep
+		if r2 := e.raw(v.text); r2.Blocked {
+			r = r2
+		}
+	}
+	e.keepComments = false
+	return r
+}
+
+// normalizeSpaces turns Unicode white space (NBSP, U+2000..U+200A, U+3000, the
+// C0 separators, NEL...) into a plain space.
+func normalizeSpaces(s string) string {
+	ascii := true
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 || (s[i] >= 0x1c && s[i] <= 0x1f) || s[i] == 0x0b {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		return s
+	}
+	return strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\t' || r == '\r' {
+			return r
+		}
+		if unicode.IsSpace(r) || unicode.Is(unicode.Zs, r) || (r >= 0x1c && r <= 0x1f) {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
 func (e *engine) raw(cmd string) Result {
-	cmd = stripComments(cmd) // text in a comment must not make a command look safe
+	if !e.keepComments {
+		cmd = stripComments(cmd) // text in a comment must not make a command look safe
+	}
 	// redact rules
-	if !e.execMode && !anyLine(reRedactPipe, cmd) && !e.anyRedactor(cmd, true) {
+	if !e.execMode && !e.opts.StructuralOnly && !anyLine(reRedactPipe, cmd) && !e.anyRedactor(cmd, true) {
 		lc := strings.ToLower(cmd)
 		for _, r := range e.rules {
 			all := true
@@ -298,6 +435,11 @@ func (e *engine) raw(cmd string) Result {
 			if all {
 				return Result{Blocked: true, Rule: r.ID, Detail: r.Why, Kind: "redact"}
 			}
+		}
+	}
+	if e.opts.Cwd != "" && len(e.protected) > 0 && !e.disabled["protected-path"] {
+		if why := e.pathGuard(cmd, e.opts.Cwd); why != "" {
+			return Result{Blocked: true, Rule: "protected-path", Detail: why, Kind: "structural"}
 		}
 	}
 	if id, why := e.check(cmd, 0); id != "" {
@@ -333,7 +475,7 @@ var (
 		regexp.MustCompile(`(?m)(\|\s*&?\s*(\S*/)?ai-hooks\s+redact\b)|(^\s*(sudo\s+)?(\S*/)?ai-hooks\s+exec\b)`),
 		regexp.MustCompile(`\bcut\s+(?:-d\s*['"]?=['"]?\s*)?-f\s*1([^\d,-]|$)`),
 		regexp.MustCompile(`\bcut\s+-f\s*1\s+-d\s*['"]?=['"]?`),
-		regexp.MustCompile(`\bsed\s+(?:-[Er]\s+)?['"]?s[/#|,:@!%~]=\.\*[/#|,:@!%~][^'"\s;]*[/#|,:@!%~]g?['"]?(\s|$)`),
+		sedNamesOnly,
 		regexp.MustCompile(`\bawk\s+-F\s*['"]?=['"]?\s+['"]\{\s*print\s+\$1\s*\}`),
 		regexp.MustCompile(`\b(?:wc|sha256sum|sha1sum|md5sum|b2sum)\b`),
 		regexp.MustCompile(`\bgrep\s+(?:-[a-zA-Z]*[clLq][a-zA-Z]*\b|--count|--files-with(?:out)?-matches|--quiet)`),
@@ -354,7 +496,8 @@ var (
 	quoted        = regexp.MustCompile(`'[^']*'|"(?:\\.|[^"\\])*"`)
 	remoteSQ      = regexp.MustCompile(`(?s)(?:\bssh\b[^'"|]*?|\b(?:ba|z|da)?sh\s+-[a-z]*c\s+)(')(.+)'`)
 	remoteDQ      = regexp.MustCompile(`(?s)(?:\bssh\b[^'"|]*?|\b(?:ba|z|da)?sh\s+-[a-z]*c\s+)(")(.+)"`)
-	excludeFlag   = regexp.MustCompile(`--exclude(?:-dir)?=\S+`)
+	// --exclude=X never reads X; --include=GLOB only filters (a literal --include=.env is still a secret file)
+	excludeFlag   = regexp.MustCompile(`--exclude(?:-dir)?=\S+|--include(?:-dir)?=\S*[*?\[]\S*`)
 	envAssign     = regexp.MustCompile(`^[A-Za-z_]\w*=`)
 	dockerExecEnv = regexp.MustCompile(`\bdocker\s+(?:exec|compose\s+exec)\b[^|]*\s(?:env|printenv)\s*['"]?\s*$`)
 	printenvName  = regexp.MustCompile(`\bprintenv\s+([A-Za-z_]\w*)`)
@@ -370,6 +513,16 @@ var (
 	dollarBrace   = regexp.MustCompile(`\\([$"` + "`" + `\\])`)
 	singleQ       = regexp.MustCompile(`'[^']*'`)
 )
+
+// sedNamesOnly: `sed 's/=.*/X/'` style, the SAME delimiter three times (RE2 has no
+// backreference, so one alternative per delimiter): the value after = is cut away.
+var sedNamesOnly = func() *regexp.Regexp {
+	var alts []string
+	for _, d := range []string{`/`, `#`, `\|`, `,`, `:`, `@`, `!`, `%`, `~`} {
+		alts = append(alts, `s`+d+`=\.\*`+d+`[^'"\s;]*`+d)
+	}
+	return regexp.MustCompile(`\bsed\s+(?:-[Er]\s+)?['"]?(?:` + strings.Join(alts, "|") + `)g?['"]?(\s|$)`)
+}()
 
 const maxDepth = 4
 
@@ -543,7 +696,7 @@ func (e *engine) secretFiles(text string) []string {
 			break
 		}
 		f := text[pos+loc[4] : pos+loc[5]]
-		if !notSecretFile.MatchString(f) && !strings.HasPrefix(f, "process.env") && !strings.HasPrefix(f, "import.meta") {
+		if !e.notSecret(f) && !strings.HasPrefix(f, "process.env") && !strings.HasPrefix(f, "import.meta") {
 			out = append(out, f)
 		}
 		next := pos + loc[5] // leave the trailing delimiter for the next match
@@ -606,7 +759,11 @@ func (e *engine) check(cmd string, depth int) (string, string) {
 			}
 			// A. a secrets file read by something that prints
 			if on("print-secret-file") {
-				files := e.secretFiles(excludeFlag.ReplaceAllString(st, ""))
+				stA := excludeFlag.ReplaceAllString(st, "")
+				files := e.secretFiles(stA)
+				if len(files) == 0 && e.opts.Cwd != "" && dumpers.MatchString(quoted.ReplaceAllString(st, "''")) {
+					files = e.resolvedSecretFiles(stA, e.opts.Cwd) // an alias that points at a secret counts as the secret
+				}
 				if len(files) > 0 && (dumpers.MatchString(quoted.ReplaceAllString(st, "''")) || bareRedirect.MatchString(st)) && !safe && !sedInplace.MatchString(st) {
 					return "print-secret-file", "reads " + files[0] + " and prints it"
 				}

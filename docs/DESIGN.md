@@ -30,7 +30,7 @@ Non-goals, stated plainly:
 
 Two kinds.
 
-**Redact rules** are data (`internal/guard/rules.json`, embedded, same format for the user file). A rule fires when every regex in `match` matches some line of the lower-cased command, none of `unless` does, and the command is not already piped through `ai-hooks redact`/`exec`:
+**Redact rules** are data (`pkg/guard/rules.json`, embedded, same format for the user file). A rule fires when every regex in `match` matches some line of the lower-cased command, none of `unless` does, and the command is not already piped through `ai-hooks redact`/`exec`:
 
 ```json
 {"id": "journalctl-unit", "why": "journalctl -u can contain environment dumps with secrets",
@@ -82,8 +82,8 @@ One static binary, no cgo, a few milliseconds to start (`make latency`): it runs
 
 ```
 cmd/ai-hooks/       the CLI
-internal/redact/    detectors, fingerprints, known-value layer, streaming
-internal/guard/     rules.json (embedded), structural analysis
+pkg/redact/    detectors, fingerprints, known-value layer, streaming
+pkg/guard/     rules.json (embedded), structural analysis
 internal/adapters/  hook protocols, install/uninstall, override log
 internal/mcp/       MCP server (guard, redact, scan, safe_run)
 internal/report/    text, JSON and SARIF output

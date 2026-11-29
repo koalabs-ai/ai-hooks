@@ -28,6 +28,7 @@ var structuralRules = []RuleInfo{
 	{"dump-env", "structural", "environment dumps: env, printenv, docker inspect, systemctl show Environment, declare -p"},
 	{"xtrace", "structural", "set -x / bash -x around something that touches secrets"},
 	{"curl-verbose", "structural", "curl -v with a secret variable in a header (the trace goes to stderr)"},
+	{"protected-path", "structural", "a command touches a path listed in protected_paths (off until configured; needs the cwd)"},
 	{"background-secret", "structural", "a secret expanded into the argv of a background process (visible in ps)"},
 }
 
