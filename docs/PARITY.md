@@ -18,6 +18,10 @@ The original's own parity checker, pointed at this binary with `AI_HOOKS_PARITY=
 
 The long run spanned a few rebuilds of the binary, so it was repeated on the final build: 4,000/4,000 synthetic texts and 6/6 command-line cases identical. Known differences that exist by design, both outside anything a real secret looks like: invalid UTF-8 input is kept and redacted (the Python raises and prints nothing), and inside case-insensitive patterns `İ` and `ı` do not fold to `i` as they do in Python.
 
+## Detectors added after the port
+
+Every detector added after the port is an "extra" and is switched off by `AI_HOOKS_PARITY=1`, so the claims above are unchanged. The latest, `password-label` (29-nov-2026), finds a password written in prose (`Nuevo password: <value>`, `contraseña:`, `clave =`, `pwd=`, `Password - x`, markdown table cells). It exists in the Python original's family only as a koa-local rule (scripts/redact-secrets.py in the koa workspace); the Go port there reproduces it byte for byte, this package implements the same decision in default mode only.
+
 ## One intended difference in default mode
 
 `twilio-auth-token` (formerly `twilio-auth-hex`: a bare 32-hex value followed by a delimiter) used to redact every 32-hex value, including systemd invocation ids, md5 sums and trace ids. It now skips a value when the same line, just before it, names one of: invocation, machine id, boot id, md5, checksum, etag, digest, hash, sha, integrity, trace, span, request id, container id, commit, uuid, build id. A bare 32-hex value with no such word is still redacted. This is also a limit: text on the same line can suppress this one detector. Compatibility mode does not have the exemption.
