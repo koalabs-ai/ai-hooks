@@ -91,6 +91,8 @@ type secretPat struct {
 	multiline bool
 	// reject: a captured value this says yes to is left alone.
 	reject func(val string) bool
+	// accept: a filter on the captured groups (sub[0] = whole match) given the text and the match start; false = not a secret.
+	accept func(s string, start int, sub []string) bool
 }
 
 func asciiWord(b byte) bool {
@@ -583,6 +585,21 @@ func (p *secretPat) applyPlain(s string, counts map[string]int) string {
 				w = 1
 			}
 			return start + w, false
+		}
+		if p.accept != nil {
+			sub := make([]string, len(loc)/2)
+			for g := range sub {
+				if loc[2*g] >= 0 {
+					sub[g] = s[base+loc[2*g] : base+loc[2*g+1]]
+				}
+			}
+			if !p.accept(s, start, sub) {
+				_, w := utf8.DecodeRuneInString(s[start:])
+				if w == 0 {
+					w = 1
+				}
+				return start + w, false
+			}
 		}
 		repl := whole
 		if p.group == 0 {

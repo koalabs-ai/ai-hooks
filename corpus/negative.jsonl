@@ -43,3 +43,5 @@
 {"id": "env-short-placeholder", "text": "DB_PASSWORD=changeme\nAPI_TOKEN=your-token-here\nSECRET=xxxxxxxxxx\nTOKEN=${TOKEN}", "note": ""}
 {"id": "code-python", "text": "password = getpass.getpass('Password: ')\ntoken = os.environ['GITHUB_TOKEN']", "note": "an assignment such as `password = getpass.getpass(...)` has the shape of `password=<value>` (postgres-password)", "known_false_alarm": true}
 {"id": "md5sum-output", "text": "d41d8cd98f00b204e9800998ecf8427e  empty.txt\n", "note": "md5sum output: a bare 32-hex value followed by a space has the exact shape of a Twilio auth token", "known_false_alarm": true}
+{"id": "password-label-pass-result", "text": "smoke 5/5 PASS: `abc`, `def`; second pass - review of the plan", "note": ""}
+{"id": "password-label-plain-word", "text": "Password: configuracion\n| Password | Notes |\nContraseña: $PASSWORD1", "note": ""}

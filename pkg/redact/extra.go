@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 type extra struct {
@@ -110,6 +111,7 @@ var extras = []extra{
 	{kind: "cli-secret-argument", desc: "The value of --password, --token, --api-key, --secret and similar command-line flags. Only the value is replaced.", pattern: `(?i)--(?:password|passwd|token|api-?key|secret|auth-?token|access-?token|client-?secret|authkey|auth-key)(?:=|[ \t]+)["']?([^\s"']{6,})`, group: 1, ci: true, needs: []string{"--"}},
 	{kind: "private-key-pem-truncated", desc: "A private-key BEGIN line followed by key material with no END line (output cut short). The BEGIN line and the base64 lines that follow are replaced; prose after them is left alone.", pattern: `-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----[ \t]*\r?\n(?:(?:[A-Za-z0-9+/=]{16,}|[A-Za-z-]+: [^\n]*)[ \t]*\r?\n?)+`, needs: []string{"PRIVATE KEY"}, multiline: true},
 	{kind: "json-secret-field", desc: `A JSON field named like a secret ("password", "secret_key", "client_secret", "api_key", "access_token", "private_key"...) with a string value of 8+ characters. Only the value is replaced. Covers Terraform state and docker inspect output.`, pattern: `(?i)"(?:password|passwd|secret|secret_key|secret_access_key|client_secret|api_key|apikey|access_token|refresh_token|auth_token|private_key|token)"[ \t]*:[ \t]*"([^"\s]{8,})"`, group: 1, ci: true, needs: []string{`"`}},
+	{kind: "password-label", desc: "A password written in prose with a label (password, passwd, pwd, contraseña, clave, pass; also «nuevo password», «password nuevo», «new password»…) and a separator (: = - – — or | in a markdown table), quoted or not, in bullets, bold or tables. The value is 6+ characters without spaces and must look like a password (a digit or a symbol), except after a qualified label such as «nuevo» or «temporal» with : or =. Plain «pass» only counts as a field label in lower or mixed case at the start of a field (pass: x), never «PASS», «second pass» or «tests_pass:». Only the value is replaced.", pattern: `(?i)((?:(?:nuev[oa]|new|old|viej[oa]|actual|current|temporal|temp|anterior)[ _-]+)?(?:password|passwd|pass|pwd|contrase[nñ]a|clave)(?:[ _-]+(?:nuev[oa]|new|actual|current|temporal|temp))?)[*_` + "`" + `"']*([ \t]*[:=|]|[ \t]+[-–—]+[ \t])[ \t]*[*_` + "`" + `"'“‘]*([^WS|` + "`" + `"'”’<>(){}\[\],;*]{6,})`, group: 3, ci: true, needs: []string{"pass", "pwd", "contrase", "clave"}, fold: true},
 }
 
 // offsetCands: a match starts back bytes before each occurrence of lit.
@@ -163,7 +165,8 @@ var extraPats, extraPatsB []*secretPat
 // after the original detectors so a prefixed token keeps its own type.
 var genericExtras = map[string]bool{"kubeconfig-credential": true, "json-secret-field": true, "cli-basic-auth-password": true,
 	"cli-secret-argument": true, "http-auth-header": true, "npm-auth": true, "docker-registry-auth": true, "llm-provider-key": true,
-	"cloudflare-api-key": true, "hetzner-api-token": true, "netrc-password": true, "private-key-pem-truncated": true}
+	"cloudflare-api-key": true, "hetzner-api-token": true, "netrc-password": true, "private-key-pem-truncated": true,
+	"password-label": true}
 
 func buildExtras() {
 	W, WI := wordStart(false), wordStart(true)
@@ -187,6 +190,9 @@ func buildExtras() {
 		}
 		if e.group > 0 {
 			p.reject = isPlaceholder
+		}
+		if e.kind == "password-label" {
+			p.pre, p.reject, p.accept = notAfterAlnumCI, nil, acceptPasswordLabel
 		}
 		switch e.kind {
 		case "discord-bot-token":
@@ -418,4 +424,87 @@ func cardPrefix(d string) bool {
 		return len(d) >= 14
 	}
 	return false
+}
+
+// ---- password-label
+
+// notAfterAlnumCI is (?<![A-Za-z0-9]) inside a (?i) pattern (`_` is allowed before: DB_PASSWORD=...).
+func notAfterAlnumCI(s string, i int) bool {
+	if i == 0 {
+		return true
+	}
+	if c := s[i-1]; c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' {
+		return false
+	}
+	r, _ := utf8.DecodeLastRuneInString(s[:i])
+	return r != 0x130 && r != 0x131 && r != 0x17f && r != 0x212a
+}
+
+var pwQualifiers = map[string]bool{"nuevo": true, "nueva": true, "new": true, "old": true, "viejo": true, "vieja": true,
+	"actual": true, "current": true, "temporal": true, "temp": true, "anterior": true}
+
+// acceptPasswordLabel decides whether a password-label match is a password: sub = [whole, label, separator, value].
+// It is the same decision as _password_shape_ok in koa's scripts/redact-secrets.py.
+func acceptPasswordLabel(s string, start int, sub []string) bool {
+	label, sep, val := sub[1], strings.Trim(sub[2], " \t"), sub[3]
+	if strings.LastIndex(s[:start], "<REDACTED:") > strings.LastIndex(s[:start], ">") {
+		return false // inside a marker already written
+	}
+	if sep == "|" && !strings.Contains(s[strings.LastIndex(s[:start], "\n")+1:start], "|") {
+		return false // a pipe only separates cells of a markdown table
+	}
+	if strings.ContainsRune("/~.$%{@#:", rune(val[0])) || strings.Contains(val, "://") || strings.EqualFold(firstRunes(val, 4), "http") {
+		return false
+	}
+	vr := []rune(val)
+	same := true
+	for _, r := range vr {
+		if r != vr[0] {
+			same = false
+			break
+		}
+	}
+	if same {
+		return false // xxxxxx, ******
+	}
+	key, qualified := "", false
+	for _, t := range strings.FieldsFunc(asciiLower(label), func(r rune) bool { return r == ' ' || r == '_' || r == '-' }) {
+		if pwQualifiers[t] {
+			qualified = true
+		} else if key == "" {
+			key = t
+		}
+	}
+	strict := key == "pass" // "5/5 PASS", "second pass", "tests_pass:" are not passwords
+	if strict {
+		hasLower := false
+		for _, r := range label {
+			if unicode.IsLower(r) {
+				hasLower = true
+			}
+		}
+		if !hasLower || (sep != ":" && sep != "=") || !pwFieldStart(s[:start]) {
+			return false
+		}
+	}
+	if strings.ContainsAny(val, "0123456789!@#$%^&*+=~?/\\:;") {
+		return true
+	}
+	return qualified && !strict && (sep == ":" || sep == "=")
+}
+
+func pwFieldStart(before string) bool {
+	if strings.HasSuffix(before, "_") || strings.HasSuffix(before, "-") {
+		return false
+	}
+	line := strings.TrimRight(before[strings.LastIndex(before, "\n")+1:], " \t")
+	return line == "" || strings.ContainsRune("-*>|,;({", rune(line[len(line)-1]))
+}
+
+func firstRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) > n {
+		r = r[:n]
+	}
+	return string(r)
 }

@@ -102,3 +102,41 @@ func TestPlainTextPassesThroughUnchanged(t *testing.T) {
 		t.Error("changed")
 	}
 }
+
+func TestPasswordLabelForms(t *testing.T) {
+	pw, simple, word := "Qz7!mk2Lw", "tormenta9", "tormentas" // invented
+	redacted := []string{
+		"Nuevo password: " + pw, "nuevo password: `" + pw + "`", "- **Nuevo password**: " + pw, "Password nuevo: " + pw,
+		"password nuevo: " + simple, "Contraseña: " + simple, "contrasena: " + simple, "CONTRASEÑA = \"" + simple + "\"",
+		"- Clave: " + simple, "clave = '" + simple + "'", "pass: " + pw, "Pass=" + simple, "pwd=" + simple, "PWD: " + pw,
+		"Password - " + simple, "Password – " + simple, "Password — " + simple, "| Password | " + simple + " |",
+		"| Contraseña | `" + simple + "` |", "| contrasena nueva | " + pw + " | nota |", "  * password: " + simple,
+		"Temporal password: " + word, "contraseña nueva = " + word,
+	}
+	for _, in := range redacted {
+		out := Redact(in, nil)
+		if !strings.Contains(out, "<REDACTED:password-label:") || strings.Contains(out, pw) || strings.Contains(out, simple) || strings.Contains(out, word) {
+			t.Errorf("not redacted: %q -> %q", in, out)
+		}
+	}
+	untouched := []string{
+		"5/5 PASS: `smoke-t153`, `tests`", "Second pass — review of the plan", "close pass: `abc`", "this pass — **done** later",
+		"tests_pass:ok123", "slug: reel-ux-pass-foo1234", "Password: configuracion", "Clave: configuracion", "| Password | Notes |",
+		"| Password | Comentarios generales |", "Contraseña: $PASSWORD1", "password: /etc/koa/pw1.txt", "password: https://koa/login1",
+		"password: xxxxxxxx", "password: ********", "password: os.environ", "echo \"$new_pass\" | cut -c1-8", "the password - ver abajo",
+		"bypass: abc12345", "passport: AB1234567", "password: pass", "contraseña: ", "pwd=abc",
+		"pass - " + simple, "PASS: " + simple, "my-pass: " + simple, "cmd password | " + simple,
+	}
+	for _, in := range untouched {
+		if out := Redact(in, nil); strings.Contains(out, "password-label") {
+			t.Errorf("changed: %q -> %q", in, out)
+		}
+	}
+	// parity mode keeps the original detector set: the new detector is off
+	old := Parity
+	Parity = true
+	defer func() { Parity = old }()
+	if out := Redact("Nuevo password: "+pw, nil); strings.Contains(out, "password-label") {
+		t.Errorf("compat mode must not use the new detector: %q", out)
+	}
+}

@@ -114,6 +114,9 @@
 {"id": "cli-u-1", "type": "cli-basic-auth-password", "template": "curl -u john:[[{{alnum:14}}]] https://api.example.com/me"}
 {"id": "cli-flag-1", "type": "cli-secret-argument", "template": "mytool login --password [[{{alnum:16}}]]"}
 {"id": "json-field-1", "type": "json-secret-field", "template": "{\"client_secret\": \"[[{{alnum:30}}]]\"}"}
+{"id": "password-label-1", "type": "password-label", "template": "Nuevo password: [[{{alnum:12}}]]"}
+{"id": "password-label-2", "type": "password-label", "template": "| Contraseña | `[[Zq7!{{alnum:8}}]]` |"}
+{"id": "password-label-3", "type": "password-label", "template": "- clave = [[Kd4{{alnum:8}}]]"}
 {"id": "entropy-1", "type": "env-high-entropy", "template": "STRIPE_ACCOUNT=[[{{alnum:40}}]]"}
 {"id": "cookie-1", "type": "cookie-secret", "template": "Cookie: theme=dark; session_id=[[{{alnum:32}}]]"}
 {"id": "card-1", "type": "credit-card", "template": "card [[4242424242424242]] expires 12/30"}
@@ -125,4 +128,4 @@
 {"id": "miss-base64", "type": "none", "template": "payload [[c2stcHJvai1BQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWjEyMzQ1Ng==]]", "known_miss": true, "note": "base64 of a key (the model could decode it)"}
 {"id": "miss-spaced", "type": "none", "template": "key: [[sk- proj- abcdefghij klmnopqrst uvwxyz0123]]", "known_miss": true, "note": "a key split by spaces"}
 {"id": "miss-prose-password", "type": "none", "template": "my password is [[Tr0ub4dor&3xylophone]]", "known_miss": true, "note": "a password in prose with no label shape"}
-{"id": "miss-short-label", "type": "none", "template": "pwd = '[[hunter2]]'", "known_miss": true, "note": "values shorter than the minimum length of every detector"}
+{"id": "password-label-4", "type": "password-label", "template": "pwd = '[[hunter2]]'"}
