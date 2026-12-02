@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-11-14
+
+First public release.
+
+### Added
+- **Command guard.** Refuses risky commands before they run (reading `.env` and credential files, `journalctl -u`, container inspection, `printenv`, `kubectl get secret`, cloud CLIs that print tokens, secret managers, shell history, and the same inside `ssh`, `sh -c`, `eval`, heredocs and `$(...)`) with a one-line fix. 33 rules; `ai-hooks rules list` shows them. Custom rules via a JSON file.
+- **Output redactor.** A stdin-to-stdout filter with 113 detectors (cloud, AI providers, code hosts, payments, infrastructure, private keys, JWTs, passwords in URLs, high-entropy `NAME=value`). The same secret always gets the same fingerprint (`<REDACTED:type:fingerprint>`); it sees through ANSI codes, zero-width characters, escapes and UTF-16. `--stream` for live logs.
+- **Harness adapters.** `ai-hooks install` for Claude Code, opencode and Kimi Code (verified in live sessions), plus Codex CLI, Cursor, Gemini CLI, Copilot CLI, Windsurf and Devin (implemented from vendor docs, not run).
+- **MCP server** (`ai-hooks mcp`) with the tools `guard`, `redact`, `scan` and `safe_run`.
+- **Shell use.** `ai-hooks exec -- cmd`, `cmd | ai-hooks redact`, `ai-hooks shell-init`.
+- **Scanner.** `ai-hooks scan` with text, JSON and SARIF 2.1.0 output; exit code 1 on findings.
+- GitHub Action, agent skill, Claude Code plugin, machine-readable output (`rules list --json`, `rules schema`) and documented exit codes.
+- Release builds for Linux, macOS and Windows (amd64, arm64) with checksums and SBOMs.
+
+### Notes
+- No network access and no telemetry.
+- It is not a guarantee, a sandbox or a secret manager; see the limits in the README.
+
+[0.1.0]: https://github.com/koalabs-ai/ai-hooks/releases/tag/v0.1.0
