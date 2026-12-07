@@ -36,7 +36,15 @@ func TestProtectedPaths(t *testing.T) {
 	must(os.WriteFile(filepath.Join(root, "vault", "a"), []byte("x"), 0o600))
 	must(os.WriteFile(filepath.Join(root, "tools", "ok.py"), []byte("x"), 0o700))
 	must(os.Symlink(filepath.Join(root, "vault"), filepath.Join(root, "alias")))
-	c := vaultChecker(t, root)
+	// The trusted root is given through a symlink, as /var is on macOS:
+	// a script under it must still count as trusted.
+	link := filepath.Join(t.TempDir(), "rootlink")
+	must(os.Symlink(root, link))
+	c := vaultChecker(t, link)
+	if r := c.Check("python3 "+root+"/tools/ok.py vault/a", Options{Cwd: root, StructuralOnly: true, NoOverride: true}); r.Blocked {
+		t.Errorf("trusted root given through a symlink must still trust its scripts: %s", r.Detail)
+	}
+	c = vaultChecker(t, root)
 	deny := []string{
 		"cat vault/a",
 		"cp vault/a /tmp/x >/dev/null", // a safe sink does not excuse a copy
