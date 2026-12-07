@@ -62,7 +62,7 @@ export BASH_ENV=~/.config/ai-hooks/shell.sh     # non-interactive bash used by a
 ### CI
 
 ```yaml
-- uses: koalabs-ai/ai-hooks@v0.1.0
+- uses: koalabs-ai/ai-hooks@v0.2.0
   with:
     scan-path: .          # writes ai-hooks.sarif; upload it with github/codeql-action/upload-sarif
 ```
