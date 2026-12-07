@@ -40,6 +40,7 @@ Add `--project` to write the project's config instead of the user's. After insta
 ai-hooks guard -- 'docker inspect web'; echo "exit $?"     # exit 2 and a one-line instruction
 printf 'AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n' | ai-hooks redact   # key replaced by <REDACTED:aws-access-key:...>
 ai-hooks test --short
+ai-hooks status                 # every agent on PATH: protected, NOT PROTECTED, or BROKEN (hook runs a missing binary); exit 1 on a gap
 ```
 
 ### MCP server (no hooks needed)

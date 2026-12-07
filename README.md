@@ -17,6 +17,7 @@ An agent runs `cat .env` or `journalctl -u app`, and every key in the output is 
 ```sh
 go install github.com/koalabs-ai/ai-hooks/cmd/ai-hooks@latest    # or: curl -fsSLO https://raw.githubusercontent.com/koalabs-ai/ai-hooks/main/install.sh && sh install.sh
 ai-hooks install claude        # claude | pi | kimi | opencode | codex | cursor | gemini | copilot | windsurf | devin; restart the agent
+ai-hooks status                # which agents on this machine are protected, which are not, and hooks whose binary is gone
 ```
 
 | Harness | Setup | Guard (blocks a command) | Redacts output | Status |
@@ -52,7 +53,7 @@ ai-hooks install claude        # claude | pi | kimi | opencode | codex | cursor 
 
 **Redactor.** A filter from stdin to stdout with 113 detectors ([list](docs/DETECTORS.md)): cloud (AWS, Google Cloud, Azure, DigitalOcean, Cloudflare), AI providers (OpenAI, Anthropic, Hugging Face, Groq, OpenRouter, xAI and more), code hosts and registries (GitHub, GitLab, npm, PyPI, crates.io, Docker Hub), payments, chat and email, infrastructure (Tailscale, Vault, Terraform, Kubernetes), private keys (PEM, OpenSSH, PGP, PuTTY, age, WireGuard), JWTs, passwords in URLs and connection strings, headers, cookies, `.netrc`, TOTP seeds and `NAME=value` with a high-entropy value; optional Luhn-checked card numbers. The same secret always gets the same fingerprint (a keyed hash: [how](docs/SECURITY-MODEL.md#fingerprints)), so two lines can be recognised as holding one value without revealing it. It sees through ANSI colour codes, zero-width characters, `\uXXXX`/`%XX` escapes and UTF-16 input. `--json` reports counts by type, never values. Register values with no recognisable shape by sha256 (`AI_HOOKS_KNOWN_HASHES`).
 
-**Also:** `ai-hooks scan` (text, JSON or SARIF 2.1.0; exit 1 on findings), a GitHub Action ([`action.yml`](action.yml)), an agent skill ([`skills/ai-hooks`](skills/ai-hooks/SKILL.md)), a Claude Code plugin (`.claude-plugin/`), and machine-readable output everywhere (`rules list --json`, `rules schema`, documented exit codes). Agents: see [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt).
+**Also:** `ai-hooks status` (every agent found on `PATH`, whether its hooks are in place and whether the binary they run still exists; `--json`, exit 1 on a gap, so it fits a dotfiles check or CI), `ai-hooks scan` (text, JSON or SARIF 2.1.0; exit 1 on findings), a GitHub Action ([`action.yml`](action.yml)), an agent skill ([`skills/ai-hooks`](skills/ai-hooks/SKILL.md)), a Claude Code plugin (`.claude-plugin/`), and machine-readable output everywhere (`rules list --json`, `rules schema`, documented exit codes). Agents: see [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt).
 
 ## Numbers
 

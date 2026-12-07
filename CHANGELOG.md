@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 - **pi coding agent.** `ai-hooks install pi` writes an extension to `~/.pi/agent/extensions/ai-hooks.ts` (or `.pi/extensions/` with `--project`; honours `PI_CODING_AGENT_DIR`). It blocks risky `bash` commands and redacts the result of every tool, so pi's own `read`, `grep`, `find` and `ls` output is covered too. Verified on pi 0.72.1 in a live session.
+- **`ai-hooks status`.** Lists the agents found on `PATH` and, for each one, whether the ai-hooks hooks are in place (user config, and the project's with `--project`) and whether the binary they run still exists. `--all` shows every harness, `--json` for scripts; exit 1 when an agent is unprotected or a hook is broken.
 
 ## [0.1.0] - 2026-11-14
 

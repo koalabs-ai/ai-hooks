@@ -37,6 +37,7 @@ usage:
   ai-hooks install HARNESS [--project] [--dry-run] [--path FILE]  write the minimal hook config (backs up, idempotent)
   ai-hooks uninstall HARNESS [--project] [--dry-run]              remove exactly what install wrote
   ai-hooks config HARNESS                                         print the config install would write
+  ai-hooks status [--project] [--all] [--json]                    which agents on this machine are protected; exit 1 on a gap
   ai-hooks mcp [--no-run] [--allow-run REGEX]                     MCP server on stdio: guard, redact, scan, safe_run
   ai-hooks shell-init [bash|zsh]                                  print shell functions that route risky commands through exec
   ai-hooks test [--short|--json|--markdown]                       run the bundled corpus: detection and false-alarm rates
@@ -96,6 +97,8 @@ func main() {
 			os.Exit(2)
 		}
 		fmt.Print(s)
+	case "status":
+		os.Exit(cmdStatus(args[1:]))
 	case "mcp":
 		os.Exit(cmdMCP(args[1:]))
 	case "shell-init":
