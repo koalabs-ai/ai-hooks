@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ai-hooks for pi: block commands that print secrets</title>
+<meta name="description" content="Guard the pi coding agent from printing secrets: an ai-hooks extension blocks risky shell commands and redacts the output of every tool, file reads included. Verified on pi 0.72.1.">
+<link rel="canonical" href="https://koalabs-ai.github.io/ai-hooks/pi.html">
+<meta property="og:type" content="website"><meta property="og:site_name" content="ai-hooks">
+<meta property="og:title" content="ai-hooks for pi: block commands that print secrets"><meta property="og:description" content="Guard the pi coding agent from printing secrets: an ai-hooks extension blocks risky shell commands and redacts the output of every tool, file reads included. Verified on pi 0.72.1.">
+<meta property="og:url" content="https://koalabs-ai.github.io/ai-hooks/pi.html"><meta property="og:image" content="https://koalabs-ai.github.io/ai-hooks/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="ai-hooks for pi: block commands that print secrets">
+<meta name="twitter:description" content="Guard the pi coding agent from printing secrets: an ai-hooks extension blocks risky shell commands and redacts the output of every tool, file reads included. Verified on pi 0.72.1."><meta name="twitter:image" content="https://koalabs-ai.github.io/ai-hooks/assets/social-preview.png">
+<link rel="stylesheet" href="assets/style.css">
+</head><body>
+<header><nav aria-label="Main"><a href="index.html">Home</a><a href="claude-code.html">Claude Code</a><a href="kimi-code.html">Kimi Code</a><a href="opencode.html">opencode</a><a href="pi.html" aria-current="page">pi</a><a href="codex-cli.html">Codex CLI</a><a href="cursor.html">Cursor</a><a href="mcp.html">MCP</a><a href="any-shell.html">Any shell</a><a href="numbers.html">Numbers</a><a href="faq.html">FAQ</a></nav></header>
+<main><h1>ai-hooks for pi: block commands that print secrets</h1>
+<p><strong>Status: verified</strong> on pi 0.72.1 in a real session: <code>cat .env</code> was refused with the ai-hooks message, the same file read through <code>ai-hooks redact</code> came back as <code>&lt;REDACTED:aws-access-key:...&gt;</code>, and pi's own <code>read</code> tool returned a connection string with the password replaced. The raw values appear nowhere in the session.</p>
+<h2>Setup</h2>
+<pre><code>ai-hooks install pi             # writes ~/.pi/agent/extensions/ai-hooks.ts
+ai-hooks install pi --project   # or .pi/extensions/ai-hooks.ts in this project
+ai-hooks uninstall pi</code></pre>
+<p>Restart pi, or type <code>/reload</code>. The extension honours <code>PI_CODING_AGENT_DIR</code>.</p>
+<h2>How it works</h2>
+<p>A <code>tool_call</code> handler sends each <code>bash</code> command to <code>ai-hooks guard</code> and returns <code>{block: true, reason}</code> when it is risky; the model reads the reason and repeats the command safely. A <code>tool_result</code> handler passes the text of every tool result through <code>ai-hooks redact</code>. Because pi lets an extension rewrite any tool's result, the output of its <code>read</code>, <code>grep</code>, <code>find</code> and <code>ls</code> tools is redacted too, which most other harnesses do not allow. The binary is started with arguments, no shell. If the binary is missing, the extension lets everything through.</p>
+<p>See also: <a href="opencode.html">opencode</a>, <a href="any-shell.html">any shell</a>.</p>
+</main>
+<footer>ai-hooks is Apache-2.0. <a href="https://github.com/koalabs-ai/ai-hooks">Source</a> · Built and used daily at <a href="https://koalabs.ai">KOA Labs</a>.</footer>
+</body></html>

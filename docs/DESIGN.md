@@ -67,6 +67,7 @@ Every harness gets the same core through `ai-hooks hook <harness>`: a JSON paylo
 | Claude Code | `PreToolUse` on `Bash`: JSON `permissionDecision: deny` with the one-line reason | `PostToolUse`: `updatedToolOutput` replaces what the model sees with a redacted copy of the same shape |
 | Kimi Code | `PreToolUse` on `Bash`, same payload and answer | not available: the harness cannot rewrite tool output. Use `ai-hooks exec` or a pipe |
 | opencode | a plugin (`tool.execute.before` throws to block) | the same plugin rewrites the tool result |
+| pi | an extension in `~/.pi/agent/extensions/` (`tool_call` returns `{block: true, reason}`) | the same extension's `tool_result` handler rewrites the text of every tool's result, not only bash |
 | Codex CLI, Cursor, Gemini CLI, Copilot CLI, Windsurf, Devin | each vendor's documented hook (implemented from the docs, not run) | Codex and Copilot only |
 | MCP clients | `guard` tool | `redact`, `scan` and `safe_run` tools |
 | any shell | `ai-hooks guard` (exit 0 allow, 2 block) | `ai-hooks redact` (pipe) or `ai-hooks exec -- cmd` (guard, run, redact, keep the exit code) |

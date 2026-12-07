@@ -51,6 +51,8 @@ func Install(o InstallOptions) ([]string, error) {
 		msgs, err = editTOML(path, bin, o)
 	case "opencode":
 		msgs, err = editOwnFile(path, opencodePlugin(bin), o)
+	case "pi":
+		msgs, err = editOwnFile(path, piExtension(bin), o)
 	case "copilot":
 		msgs, err = editOwnFile(path, mustJSON(copilotDoc(bin)), o)
 	default:
@@ -120,6 +122,12 @@ func configPath(name string, project bool) (string, error) {
 		return pick(filepath.Join(home, ".config", "devin", "hooks.v1.json"), filepath.Join(".devin", "hooks.v1.json")), nil
 	case "opencode":
 		return pick(filepath.Join(home, ".config", "opencode", "plugins", "ai-hooks.js"), filepath.Join(".opencode", "plugins", "ai-hooks.js")), nil
+	case "pi":
+		d := os.Getenv("PI_CODING_AGENT_DIR")
+		if d == "" {
+			d = filepath.Join(home, ".pi", "agent")
+		}
+		return pick(filepath.Join(d, "extensions", "ai-hooks.ts"), filepath.Join(".pi", "extensions", "ai-hooks.ts")), nil
 	}
 	return "", fmt.Errorf("no config location for %s", name)
 }
@@ -523,6 +531,48 @@ export default {
 `)
 }
 
+// piExtension is a pi coding agent extension (~/.pi/agent/extensions/*.ts,
+// loaded by pi itself, no build step). tool_call can block a bash command;
+// tool_result can rewrite the result of every tool, so unlike most harnesses
+// the output of pi's own read, grep, find and ls tools is redacted too.
+// No shell is involved: the command goes to the binary as one argument.
+func piExtension(bin string) []byte {
+	b, _ := json.Marshal(bin)
+	return []byte(`// ai-hooks extension for pi (written by ` + "`ai-hooks install pi`" + `; remove with ` + "`ai-hooks uninstall pi`" + `).
+import { spawnSync } from "node:child_process"
+
+const BIN = ` + string(b) + `
+
+function redact(text: string): string {
+  const r = spawnSync(BIN, ["redact"], { input: text, encoding: "utf8", maxBuffer: 256 << 20 })
+  return r.status === 0 && typeof r.stdout === "string" ? r.stdout : text
+}
+
+export default function (pi: any) {
+  pi.on("tool_call", async (event: any) => {
+    if (event.toolName !== "bash") return
+    const cmd = event.input && event.input.command
+    if (typeof cmd !== "string" || cmd === "") return
+    const r = spawnSync(BIN, ["guard", "--", cmd], { encoding: "utf8", maxBuffer: 1 << 20 })
+    if (r.status === 2) return { block: true, reason: (r.stderr || "blocked by ai-hooks").trim() }
+  })
+
+  pi.on("tool_result", async (event: any) => {
+    if (!Array.isArray(event.content)) return
+    let changed = false
+    const content = event.content.map((part: any) => {
+      if (!part || part.type !== "text" || typeof part.text !== "string" || part.text === "") return part
+      const text = redact(part.text)
+      if (text === part.text) return part
+      changed = true
+      return { ...part, text }
+    })
+    if (changed) return { content }
+  })
+}
+`)
+}
+
 // ConfigSnippet prints the settings a user adds by hand for a harness.
 func ConfigSnippet(harness, bin string) (string, bool) {
 	h, ok := known(harness)
@@ -544,7 +594,7 @@ func ConfigSnippet(harness, bin string) (string, bool) {
 
 // isOurFile: files written by editOwnFile start with a known first line.
 func isOurFile(b []byte) bool {
-	if bytes.HasPrefix(b, []byte("// ai-hooks plugin for opencode (written by")) {
+	if bytes.HasPrefix(b, []byte("// ai-hooks plugin for opencode (written by")) || bytes.HasPrefix(b, []byte("// ai-hooks extension for pi (written by")) {
 		return true
 	}
 	var doc struct {

@@ -1,6 +1,6 @@
 # ai-hooks
 
-**Stop AI coding agents from leaking secrets into their transcripts.** A command guard and an output redactor in one static Go binary, for Claude Code, Kimi Code, opencode, any MCP client and any shell. No network access, no telemetry.
+**Stop AI coding agents from leaking secrets into their transcripts.** A command guard and an output redactor in one static Go binary, for Claude Code, pi, opencode, Kimi Code, any MCP client and any shell. No network access, no telemetry.
 
 [![CI](https://github.com/koalabs-ai/ai-hooks/actions/workflows/ci.yml/badge.svg)](https://github.com/koalabs-ai/ai-hooks/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/koalabs-ai/ai-hooks)](https://github.com/koalabs-ai/ai-hooks/releases)
@@ -16,13 +16,14 @@ An agent runs `cat .env` or `journalctl -u app`, and every key in the output is 
 
 ```sh
 go install github.com/koalabs-ai/ai-hooks/cmd/ai-hooks@latest    # or: curl -fsSLO https://raw.githubusercontent.com/koalabs-ai/ai-hooks/main/install.sh && sh install.sh
-ai-hooks install claude        # claude | kimi | opencode | codex | cursor | gemini | copilot | windsurf | devin; restart the agent
+ai-hooks install claude        # claude | pi | kimi | opencode | codex | cursor | gemini | copilot | windsurf | devin; restart the agent
 ```
 
 | Harness | Setup | Guard (blocks a command) | Redacts output | Status |
 |---|---|---|---|---|
 | Claude Code | `ai-hooks install claude` | yes | yes | **verified** |
 | opencode | `ai-hooks install opencode` | yes | yes | **verified** |
+| pi | `ai-hooks install pi` | yes | yes, also pi's own `read`, `grep`, `find` and `ls` tools | **verified** |
 | Kimi Code | `ai-hooks install kimi` | yes | no (not possible in its hooks) | **verified** |
 | Any MCP client | `ai-hooks mcp` (tools `guard`, `redact`, `scan`, `safe_run`) | on request | on request | **verified** with Claude Code's MCP client |
 | Any shell, any agent | `ai-hooks exec -- cmd`, `cmd \| ai-hooks redact`, `ai-hooks shell-init` | yes | yes | **verified** |
@@ -75,7 +76,7 @@ The corpus is small and written by the authors: it shows each detector does what
 - **Not a guarantee.** Detection is by shape. Known misses: a bare `TOKEN=value`, a base64- or hex-encoded key, a key split across lines or by spaces, a password in free prose, values under the minimum length.
 - **Known false alarms.** A bare 32-hex value followed by a space is shaped like a Twilio auth token (an `md5sum` line is redacted; invocation ids, md5 and etag values are skipped when the line says what they are). `password = getpass.getpass(...)` in code is redacted as a password assignment.
 - **A deliberate agent can get around it.** It can encode the output, split it, write it to a file and read it back, use a tool the hooks do not see, or edit its own hook configuration. ai-hooks stops accidents, not attacks; it is not a sandbox. [Details](docs/SECURITY-MODEL.md).
-- **Only what the hooks see.** Shell commands, and the tools the MCP server exposes. The agent's own file-read tool and other tools' output are not covered.
+- **Only what the hooks see.** Shell commands, and the tools the MCP server exposes. The agent's own file-read tool and other tools' output are not covered, except in pi, whose extension API lets ai-hooks redact the result of every tool.
 - **Opaque commands.** Aliases, computed `eval` strings, scripts that read a secret and print it, and `X=$(cat file); echo "$X"` are not understood by the guard.
 - **Redaction happens after the command ran.** Side effects have happened; only what the model sees changes. Rotate anything that already leaked.
 - **Kimi Code, Cursor, Gemini CLI, Windsurf and Devin** cannot rewrite tool output: they get the guard only. Use `ai-hooks exec` for the other half.
