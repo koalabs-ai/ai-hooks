@@ -15,9 +15,9 @@
 <p>Measured on one machine: Intel Core Ultra 7 155H, 22 threads, Linux 7.2, Go 1.27.4, while it was busy with other work (load average 7 to 12). Read them as conservative. Reproduce with <code>make selftest</code> and <code>make latency</code>. The per-type table is in <code>docs/DETECTION.md</code>.</p>
 <table>
 <tr><th>Measure</th><th>Result</th></tr>
-<tr><td>Detection, bundled corpus</td><td>123/123 fake secrets redacted, across 113 detector types</td></tr>
-<tr><td>False alarms, bundled corpus</td><td>0/43 clean samples touched</td></tr>
-<tr><td>Known misses</td><td>5: a bare <code>TOKEN=value</code>, a base64-encoded key, a key split by spaces, a password in prose, a value under the minimum length</td></tr>
+<tr><td>Detection, bundled corpus</td><td>127/127 fake secrets redacted, across 114 detector types</td></tr>
+<tr><td>False alarms, bundled corpus</td><td>0/45 clean samples touched</td></tr>
+<tr><td>Known misses</td><td>4: a short bare <code>TOKEN=value</code>, a base64-encoded key, a key split by spaces, a password in prose with no label</td></tr>
 <tr><td>Known false alarms</td><td>2: <code>md5sum</code> output (bare 32-hex), <code>password = getpass.getpass(...)</code> in code</td></tr>
 <tr><td>Binary size</td><td>3.9 MB, linux/amd64, stripped, static, no dependencies</td></tr>
 <tr><td>Cold start, hook, allowed command</td><td>5.2 ms mean, 6.1 ms p95 (150 launches) with the machine lightly loaded, against 4.0 ms for a bare process start; at load average 12: 13.7 ms against 13.0 ms. The tool adds roughly 1 to 6 ms to the cost of starting a process.</td></tr>

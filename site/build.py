@@ -74,7 +74,7 @@ home = f"""
 <li><a href="codex-cli.html">Codex CLI</a>, <a href="cursor.html">Cursor</a> and others: implemented from the docs, not run</li>
 </ul>
 <h2>Numbers and limits</h2>
-<p>On the bundled fake corpus: 123/123 secrets redacted, 0/43 clean samples touched, 5 known misses, 2 known false alarms. See <a href="numbers.html">numbers</a> for the machine and the method, and the <a href="faq.html">FAQ</a> for what it does not do.</p>
+<p>On the bundled fake corpus: 127/127 secrets redacted, 0/45 clean samples touched, 4 known misses, 2 known false alarms. See <a href="numbers.html">numbers</a> for the machine and the method, and the <a href="faq.html">FAQ</a> for what it does not do.</p>
 <p>Source: <a href="{REPO}">{REPO}</a> (Apache-2.0).</p>
 """
 page("index.html", "ai-hooks: stop AI coding agents from leaking secrets", DESC, home, h1="ai-hooks")
@@ -182,9 +182,9 @@ page("numbers.html", "ai-hooks numbers: detection, false alarms, latency",
      f"""<p>Measured on one machine: Intel Core Ultra 7 155H, 22 threads, Linux 7.2, Go 1.27.4, while it was busy with other work (load average 7 to 12). Read them as conservative. Reproduce with <code>make selftest</code> and <code>make latency</code>. The per-type table is in <code>docs/DETECTION.md</code>.</p>
 <table>
 <tr><th>Measure</th><th>Result</th></tr>
-<tr><td>Detection, bundled corpus</td><td>123/123 fake secrets redacted, across 113 detector types</td></tr>
-<tr><td>False alarms, bundled corpus</td><td>0/43 clean samples touched</td></tr>
-<tr><td>Known misses</td><td>5: a bare <code>TOKEN=value</code>, a base64-encoded key, a key split by spaces, a password in prose, a value under the minimum length</td></tr>
+<tr><td>Detection, bundled corpus</td><td>127/127 fake secrets redacted, across 114 detector types</td></tr>
+<tr><td>False alarms, bundled corpus</td><td>0/45 clean samples touched</td></tr>
+<tr><td>Known misses</td><td>4: a short bare <code>TOKEN=value</code>, a base64-encoded key, a key split by spaces, a password in prose with no label</td></tr>
 <tr><td>Known false alarms</td><td>2: <code>md5sum</code> output (bare 32-hex), <code>password = getpass.getpass(...)</code> in code</td></tr>
 <tr><td>Binary size</td><td>3.9 MB, linux/amd64, stripped, static, no dependencies</td></tr>
 <tr><td>Cold start, hook, allowed command</td><td>5.2 ms mean, 6.1 ms p95 (150 launches) with the machine lightly loaded, against 4.0 ms for a bare process start; at load average 12: 13.7 ms against 13.0 ms. The tool adds roughly 1 to 6 ms to the cost of starting a process.</td></tr>
@@ -276,7 +276,7 @@ Status: released (v0.1.0 on GitHub, Apache-2.0). Install: `go install github.com
 
 What it does:
 - `ai-hooks guard`: decides before a shell command runs whether it is likely to print secrets (reading .env files, journalctl -u, docker inspect, printenv, curl -v with a token...). Exit 0 allow, 2 block, with a one-line instruction.
-- `ai-hooks redact`: filter from stdin to stdout replacing secret-shaped strings with <REDACTED:type:fingerprint>. 113 detectors. `--json` reports counts by type, never values.
+- `ai-hooks redact`: filter from stdin to stdout replacing secret-shaped strings with <REDACTED:type:fingerprint>. 114 detectors. `--json` reports counts by type, never values.
 - `ai-hooks install claude|pi|opencode|kimi|...`: wires the hooks into a harness. Verified in live sessions: Claude Code, opencode and pi (guard and output redaction; in pi every tool's output, file reads included), Kimi Code (guard only).
 - `ai-hooks exec -- cmd`: guard, run, redact, keep the exit code.
 
