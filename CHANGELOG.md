@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Start-up.** The fixed patterns are compiled on first use, not at program start: a program that imports `pkg/guard` pays nothing in the runs that never call it (about 4 ms saved per process).
 
 ### Fixed
+- `protected_trusted_roots` given through a symlink (for example under `/var` on macOS, which is `/private/var`) now trust their scripts: the roots are resolved like the script paths.
 - A `sed 's/=.*@/=@/'` that keeps part of the value is no longer a safe sink (the three delimiters must be the same character); `--include=GLOB` is a filter, not a file (a literal `--include=.env` still counts); an empty rules file is not an error.
 
 ### Notes

@@ -239,7 +239,17 @@ func newEngineExtra(userPath string, extra *Config) (*engine, error) {
 	for _, c := range cfg.ProtectedTrustedCommands {
 		e.houseCmd[c] = true
 	}
-	e.houseRoots = cfg.ProtectedTrustedRoots
+	// Script paths are compared after symlink resolution, so the roots are
+	// resolved too (macOS: /var is /private/var; a root under a symlinked dir).
+	e.houseRoots = nil
+	for _, r := range cfg.ProtectedTrustedRoots {
+		e.houseRoots = append(e.houseRoots, r)
+		if rr := realpath(strings.TrimSuffix(r, "/")); strings.HasSuffix(r, "/") && rr != "/" {
+			e.houseRoots = append(e.houseRoots, rr+"/")
+		} else if !strings.HasSuffix(r, "/") {
+			e.houseRoots = append(e.houseRoots, rr)
+		}
+	}
 	for _, pp := range cfg.ProtectedPaths {
 		m, err := regexp.Compile(pp.Match)
 		if err != nil {
