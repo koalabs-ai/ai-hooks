@@ -13,12 +13,12 @@
       packages = forAll (pkgs: {
         default = pkgs.buildGoModule {
           pname = "ai-hooks";
-          version = "0.1.0";
+          version = "0.2.0";
           src = ./.;
           vendorHash = null;
           subPackages = [ "cmd/ai-hooks" ];
           env.CGO_ENABLED = 0;
-          ldflags = [ "-s" "-w" "-X main.version=0.1.0" ];
+          ldflags = [ "-s" "-w" "-X main.version=0.2.0" ];
           meta = {
             description = "Command guard and output redactor that keep secrets out of AI agent transcripts";
             license = pkgs.lib.licenses.asl20;
