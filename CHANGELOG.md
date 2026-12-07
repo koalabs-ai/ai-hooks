@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Importable packages.** `internal/guard` and `internal/redact` moved to `pkg/guard` and `pkg/redact` so other programs can embed them in-process (no extra process start). The CLI is unchanged.
 - **Guard API.** `guard.NewChecker(rulesPath, extra *Config)` and `Checker.Check(cmd, Options)`; `Options{Cwd, StructuralOnly, NoOverride, Strict}` (see `docs/EMBEDDING.md`).
 - **New rule `protected-path`** (opt-in via `protected_paths` in the rules file or `Config`): refuses any command that touches a listed path, by real path (symlinks, `~`, `$HOME`, relative paths, a `cd` earlier on the line), unless the command is path-only, trusted, or a names-only reader. New rules-file keys: `protected_paths`, `protected_copy_only`, `protected_trusted_commands`, `protected_trusted_roots`, `not_secret_files`.
+- **Password written with a label** (`password-label` detector): `new password: ...`, `contraseña ...`, `clave ...`, `pwd ...` and password columns in tables are redacted in default mode (not in compatibility mode). Corpus: 127/127 detected, 0/45 false alarms.
 - **Aliases.** With `Options.Cwd`, a symlink that resolves to a secrets file is treated as that file.
 
 ### Changed

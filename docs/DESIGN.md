@@ -11,7 +11,7 @@
 Redaction has two layers, applied in this order:
 
 1. **By value**: a file of `sha256 label` lines (`AI_HOOKS_KNOWN_HASHES`). A token with no recognisable shape is still caught if you registered its hash. The file holds hashes, never values.
-2. **By shape**: 113 detectors (cloud and API keys, tokens of the common providers, JWTs, PEM/OpenSSH/PGP/PuTTY private keys, passwords in URLs and connection strings, headers, cookies, `.netrc`, TOTP seeds, `NAME=value` where the name says secret or the value has high entropy). `ai-hooks explain` lists them; `docs/DETECTORS.md` is the table.
+2. **By shape**: 114 detectors (cloud and API keys, tokens of the common providers, JWTs, PEM/OpenSSH/PGP/PuTTY private keys, passwords in URLs and connection strings, headers, cookies, `.netrc`, TOTP seeds, `NAME=value` where the name says secret or the value has high entropy). `ai-hooks explain` lists them; `docs/DETECTORS.md` is the table.
 
 Before matching, the text is normalised (ANSI colour codes and zero-width characters removed; `\uXXXX`, `\xNN` and `%XX` escapes decoded; UTF-16 input decoded). Text with no finding is returned exactly as it came; text with a finding is returned normalised and redacted.
 
