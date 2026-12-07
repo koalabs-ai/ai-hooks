@@ -272,7 +272,7 @@ def main():
 
 > {DESC}
 
-Status: released (v0.1.0 on GitHub, Apache-2.0). Install: `go install github.com/koalabs-ai/ai-hooks/cmd/ai-hooks@latest`, then `ai-hooks install <harness>`.
+Status: released (v0.2.0 on GitHub, Apache-2.0). Install: `go install github.com/koalabs-ai/ai-hooks/cmd/ai-hooks@latest`, then `ai-hooks install <harness>`.
 
 What it does:
 - `ai-hooks guard`: decides before a shell command runs whether it is likely to print secrets (reading .env files, journalctl -u, docker inspect, printenv, curl -v with a token...). Exit 0 allow, 2 block, with a one-line instruction.

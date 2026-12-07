@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
@@ -24,7 +25,33 @@ import (
 	"github.com/koalabs-ai/ai-hooks/pkg/redact"
 )
 
-var version = "0.1.0-dev"
+var version = "0.2.0-dev"
+
+// moduleVersion is the module version Go records in the binary: "v0.2.0" after
+// `go install ...@v0.2.0`, "(devel)" for a local build.
+var moduleVersion = func() string {
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		return bi.Main.Version
+	}
+	return ""
+}
+
+var releaseTag = regexp.MustCompile(`^v(\d+\.\d+\.\d+)$`)
+
+// resolveVersion keeps a version set with -ldflags (release archives); for
+// `go install ...@vX.Y.Z` it takes the tag Go embedded. Local builds
+// (pseudo-versions, "+dirty", "(devel)") keep the "-dev" placeholder.
+func resolveVersion(ldflagsVersion, module string) string {
+	if !strings.HasSuffix(ldflagsVersion, "-dev") {
+		return ldflagsVersion
+	}
+	if m := releaseTag.FindStringSubmatch(module); m != nil {
+		return m[1]
+	}
+	return ldflagsVersion
+}
+
+func init() { version = resolveVersion(version, moduleVersion()) }
 
 const usage = `ai-hooks - keep secrets out of AI coding agent transcripts. No network access, no telemetry.
 

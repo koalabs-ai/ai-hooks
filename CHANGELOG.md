@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
 ### Added
 - **pi coding agent.** `ai-hooks install pi` writes an extension to `~/.pi/agent/extensions/ai-hooks.ts` (or `.pi/extensions/` with `--project`; honours `PI_CODING_AGENT_DIR`). It blocks risky `bash` commands and redacts the result of every tool, so pi's own `read`, `grep`, `find` and `ls` output is covered too. Verified on pi 0.72.1 in a live session.
 - **`ai-hooks status`.** Lists the agents found on `PATH` and, for each one, whether the ai-hooks hooks are in place (user config, and the project's with `--project`) and whether the binary they run still exists. `--all` shows every harness, `--json` for scripts; exit 1 when an agent is unprotected or a hook is broken.
@@ -17,6 +19,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Start-up.** The fixed patterns are compiled on first use, not at program start: a program that imports `pkg/guard` pays nothing in the runs that never call it (about 4 ms saved per process).
 
 ### Fixed
+- `ai-hooks --version` after `go install ...@vX.Y.Z` prints that version instead of `0.1.0-dev` (it reads the tag Go embeds in the binary).
 - `protected_trusted_roots` given through a symlink (for example under `/var` on macOS, which is `/private/var`) now trust their scripts: the roots are resolved like the script paths.
 - A `sed 's/=.*@/=@/'` that keeps part of the value is no longer a safe sink (the three delimiters must be the same character); `--include=GLOB` is a filter, not a file (a literal `--include=.env` still counts); an empty rules file is not an error.
 
@@ -41,4 +44,6 @@ First public release.
 - No network access and no telemetry.
 - It is not a guarantee, a sandbox or a secret manager; see the limits in the README.
 
+[Unreleased]: https://github.com/koalabs-ai/ai-hooks/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/koalabs-ai/ai-hooks/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/koalabs-ai/ai-hooks/releases/tag/v0.1.0

@@ -1,6 +1,6 @@
 {
   "name": "ai-hooks",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Stop Claude Code from printing secrets into the transcript: a guard for risky shell commands and a redactor for command output. Needs the ai-hooks binary on PATH.",
   "license": "Apache-2.0",
   "keywords": [
