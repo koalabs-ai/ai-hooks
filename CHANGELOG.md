@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **pi coding agent.** `ai-hooks install pi` writes an extension to `~/.pi/agent/extensions/ai-hooks.ts` (or `.pi/extensions/` with `--project`; honours `PI_CODING_AGENT_DIR`). It blocks risky `bash` commands and redacts the result of every tool, so pi's own `read`, `grep`, `find` and `ls` output is covered too. Verified on pi 0.72.1 in a live session.
+
 ## [0.1.0] - 2026-11-14
 
 First public release.

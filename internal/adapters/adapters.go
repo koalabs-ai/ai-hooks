@@ -27,6 +27,7 @@ var Harnesses = []Harness{
 	{"claude", true, true, "verified"},
 	{"kimi", true, false, "verified"},
 	{"opencode", true, true, "verified"},
+	{"pi", true, true, "verified"},
 	{"codex", true, true, "docs"},
 	{"cursor", true, false, "docs"},
 	{"gemini", true, false, "docs"},

@@ -4,7 +4,7 @@
 
 What it is not: a secret manager, a repository scanner (use gitleaks, trufflehog or detect-secrets for history; `ai-hooks scan` is a lightweight file scanner), or a guarantee. Detection is by shape; known misses are listed in the README. It does not stop an agent that deliberately encodes its output. See docs/SECURITY-MODEL.md.
 
-Verified in real sessions: Claude Code (guard + output rewrite), Kimi Code (guard), opencode (guard + output rewrite), MCP via Claude Code. Implemented from vendor docs, not run: Codex CLI, Cursor, Gemini CLI, GitHub Copilot CLI, Windsurf, Devin.
+Verified in real sessions: Claude Code (guard + output rewrite), Kimi Code (guard), opencode (guard + output rewrite), pi (guard + rewrite of every tool's output, including its file-read tool), MCP via Claude Code. Implemented from vendor docs, not run: Codex CLI, Cursor, Gemini CLI, GitHub Copilot CLI, Windsurf, Devin.
 
 ## Install and wire (copy-paste, idempotent)
 - [AGENTS.md](AGENTS.md): install, `ai-hooks install <harness>`, MCP server, shell shim, CI action, rules for the agent

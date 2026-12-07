@@ -264,3 +264,34 @@ func TestOwnFileMarkerIsStrict(t *testing.T) {
 		t.Error("file was damaged")
 	}
 }
+
+func TestInstallPiWritesOneExtensionAndRemovesIt(t *testing.T) {
+	d := t.TempDir()
+	t.Setenv("HOME", d)
+	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(d, "pi-home"))
+	o := InstallOptions{Harness: "pi", Bin: "/opt/ai hooks/ai-hooks"}
+	for i := 0; i < 2; i++ {
+		if _, err := Install(o); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := filepath.Join(d, "pi-home", "extensions", "ai-hooks.ts")
+	s := read(t, p)
+	for _, want := range []string{`const BIN = "/opt/ai hooks/ai-hooks"`, `pi.on("tool_call"`, `pi.on("tool_result"`, `["guard", "--", cmd]`} {
+		if !strings.Contains(s, want) {
+			t.Errorf("extension lacks %q", want)
+		}
+	}
+	other := filepath.Join(d, "pi-home", "extensions", "mine.ts")
+	os.WriteFile(other, []byte("export default function () {}\n"), 0o600)
+	o.Remove = true
+	if _, err := Install(o); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(p); err == nil {
+		t.Error("not removed")
+	}
+	if _, err := os.Stat(other); err != nil {
+		t.Error("removed a file that is not ours")
+	}
+}

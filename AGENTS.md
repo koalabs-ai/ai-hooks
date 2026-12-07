@@ -25,6 +25,7 @@ ai-hooks version
 | Claude Code | `ai-hooks install claude` | verified: guard + output redaction |
 | Kimi Code | `ai-hooks install kimi` | verified: guard only |
 | opencode | `ai-hooks install opencode` | verified: guard + output redaction |
+| pi | `ai-hooks install pi` | verified: guard + redaction of every tool's output (bash, read, grep, find, ls) |
 | Codex CLI | `ai-hooks install codex` | from vendor docs, not run |
 | Cursor | `ai-hooks install cursor` | from vendor docs, not run (guard only) |
 | Gemini CLI | `ai-hooks install gemini` | from vendor docs, not run (guard only) |

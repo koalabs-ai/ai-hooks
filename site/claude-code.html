@@ -10,7 +10,7 @@
 <meta name="twitter:description" content="How to stop Claude Code from printing secrets: a working PreToolUse and PostToolUse hook example with ai-hooks, verified on Claude Code 2.1.325."><meta name="twitter:image" content="https://koalabs-ai.github.io/ai-hooks/assets/social-preview.png">
 <link rel="stylesheet" href="assets/style.css">
 </head><body>
-<header><nav aria-label="Main"><a href="index.html">Home</a><a href="claude-code.html" aria-current="page">Claude Code</a><a href="kimi-code.html">Kimi Code</a><a href="opencode.html">opencode</a><a href="codex-cli.html">Codex CLI</a><a href="cursor.html">Cursor</a><a href="mcp.html">MCP</a><a href="any-shell.html">Any shell</a><a href="numbers.html">Numbers</a><a href="faq.html">FAQ</a></nav></header>
+<header><nav aria-label="Main"><a href="index.html">Home</a><a href="claude-code.html" aria-current="page">Claude Code</a><a href="kimi-code.html">Kimi Code</a><a href="opencode.html">opencode</a><a href="pi.html">pi</a><a href="codex-cli.html">Codex CLI</a><a href="cursor.html">Cursor</a><a href="mcp.html">MCP</a><a href="any-shell.html">Any shell</a><a href="numbers.html">Numbers</a><a href="faq.html">FAQ</a></nav></header>
 <main><h1>ai-hooks for Claude Code: stop it printing secrets</h1>
 <p><strong>Status: verified</strong> on Claude Code 2.1.325: a real session was blocked from running <code>journalctl -u app</code>, and the output of a harmless command was rewritten before the model saw it.</p>
 <h2>How to prevent Claude Code from printing secrets</h2>

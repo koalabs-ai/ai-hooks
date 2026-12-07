@@ -14,10 +14,10 @@ REPO = "https://github.com/koalabs-ai/ai-hooks"
 DATE = "2026-11-13"
 TAGLINE = "Stop AI coding agents from leaking secrets into transcripts"
 DESC = ("ai-hooks is a command guard and output redactor in one static Go binary. It blocks commands likely to print "
-        "secrets and replaces secret-shaped strings in output with <REDACTED:type:fingerprint>. Verified with Claude Code, Kimi Code, opencode and MCP clients; works in any shell. No network access.")
+        "secrets and replaces secret-shaped strings in output with <REDACTED:type:fingerprint>. Verified with Claude Code, pi, opencode, Kimi Code and MCP clients; works in any shell. No network access.")
 
 NAV = [("index.html", "Home"), ("claude-code.html", "Claude Code"), ("kimi-code.html", "Kimi Code"),
-       ("opencode.html", "opencode"), ("codex-cli.html", "Codex CLI"), ("cursor.html", "Cursor"),
+       ("opencode.html", "opencode"), ("pi.html", "pi"), ("codex-cli.html", "Codex CLI"), ("cursor.html", "Cursor"),
        ("mcp.html", "MCP"), ("any-shell.html", "Any shell"), ("numbers.html", "Numbers"), ("faq.html", "FAQ")]
 
 FAQ = [
@@ -34,7 +34,7 @@ FAQ = [
     ("Does it send anything over the network?",
      "No. It reads standard input and writes standard output, plus an optional local log of overrides. No telemetry."),
     ("Which agents does it support?",
-     "Verified in live sessions: Claude Code (guard and output redaction), opencode (guard and output redaction), Kimi Code (guard only), and any MCP client through `ai-hooks mcp` (tested with Claude Code's client). It also works in any shell through pipes, `ai-hooks guard` and `ai-hooks exec`. Codex CLI, Cursor, Gemini CLI, Copilot CLI, Windsurf and Devin are implemented from the vendors' documentation and have not been run."),
+     "Verified in live sessions: Claude Code (guard and output redaction), opencode (guard and output redaction), pi (guard and redaction of every tool's output), Kimi Code (guard only), and any MCP client through `ai-hooks mcp` (tested with Claude Code's client). It also works in any shell through pipes, `ai-hooks guard` and `ai-hooks exec`. Codex CLI, Cursor, Gemini CLI, Copilot CLI, Windsurf and Devin are implemented from the vendors' documentation and have not been run."),
     ("Does it guarantee that no secret reaches the model?",
      "No. See the security model: detection is by shape, a deliberate agent can encode its output, and it only sees shell commands and the tools the MCP server exposes."),
 ]
@@ -67,13 +67,14 @@ home = f"""
 <ul>
 <li><a href="claude-code.html">Claude Code</a>: verified, guard and output redaction</li>
 <li><a href="opencode.html">opencode</a>: verified, guard and output redaction</li>
+<li><a href="pi.html">pi</a>: verified, guard and redaction of every tool's output, its file-read tool included</li>
 <li><a href="kimi-code.html">Kimi Code</a>: verified, guard only</li>
 <li><a href="mcp.html">MCP</a>: verified with Claude Code's client</li>
 <li><a href="any-shell.html">Any shell</a>: verified, pipes and <code>ai-hooks exec</code></li>
 <li><a href="codex-cli.html">Codex CLI</a>, <a href="cursor.html">Cursor</a> and others: implemented from the docs, not run</li>
 </ul>
 <h2>Numbers and limits</h2>
-<p>On the bundled fake corpus: 43/43 secrets redacted, 0/43 clean samples touched, 5 known misses, 2 known false alarms. See <a href="numbers.html">numbers</a> for the machine and the method, and the <a href="faq.html">FAQ</a> for what it does not do.</p>
+<p>On the bundled fake corpus: 123/123 secrets redacted, 0/43 clean samples touched, 5 known misses, 2 known false alarms. See <a href="numbers.html">numbers</a> for the machine and the method, and the <a href="faq.html">FAQ</a> for what it does not do.</p>
 <p>Source: <a href="{REPO}">{REPO}</a> (Apache-2.0).</p>
 """
 page("index.html", "ai-hooks: stop AI coding agents from leaking secrets", DESC, home, h1="ai-hooks")
@@ -131,6 +132,16 @@ page("opencode.html", "ai-hooks for opencode: block commands that print secrets"
 {code("ai-hooks install opencode            # writes ~/.config/opencode/plugins/ai-hooks.js\nai-hooks install opencode --project   # or .opencode/plugins/ai-hooks.js in this project\nai-hooks uninstall opencode")}
 <p>The plugin uses opencode's server plugin API: a <code>tool.execute.before</code> hook that throws to block, and a <code>tool.execute.after</code> hook that rewrites the result. It starts the binary with arguments (no shell). The shell tool is named <code>shell</code> in opencode 2.x and <code>bash</code> in 1.x; the plugin handles both.</p>
 <p>See also: <a href="mcp.html">MCP</a>, <a href="any-shell.html">any shell</a>.</p>""")
+
+page("pi.html", "ai-hooks for pi: block commands that print secrets",
+     "Guard the pi coding agent from printing secrets: an ai-hooks extension blocks risky shell commands and redacts the output of every tool, file reads included. Verified on pi 0.72.1.",
+     f"""<p><strong>Status: verified</strong> on pi 0.72.1 in a real session: <code>cat .env</code> was refused with the ai-hooks message, the same file read through <code>ai-hooks redact</code> came back as <code>&lt;REDACTED:aws-access-key:...&gt;</code>, and pi's own <code>read</code> tool returned a connection string with the password replaced. The raw values appear nowhere in the session.</p>
+<h2>Setup</h2>
+{code("ai-hooks install pi             # writes ~/.pi/agent/extensions/ai-hooks.ts\nai-hooks install pi --project   # or .pi/extensions/ai-hooks.ts in this project\nai-hooks uninstall pi")}
+<p>Restart pi, or type <code>/reload</code>. The extension honours <code>PI_CODING_AGENT_DIR</code>.</p>
+<h2>How it works</h2>
+<p>A <code>tool_call</code> handler sends each <code>bash</code> command to <code>ai-hooks guard</code> and returns <code>{{block: true, reason}}</code> when it is risky; the model reads the reason and repeats the command safely. A <code>tool_result</code> handler passes the text of every tool result through <code>ai-hooks redact</code>. Because pi lets an extension rewrite any tool's result, the output of its <code>read</code>, <code>grep</code>, <code>find</code> and <code>ls</code> tools is redacted too, which most other harnesses do not allow. The binary is started with arguments, no shell. If the binary is missing, the extension lets everything through.</p>
+<p>See also: <a href="opencode.html">opencode</a>, <a href="any-shell.html">any shell</a>.</p>""")
 
 page("mcp.html", "ai-hooks as an MCP server: guard, redact, scan and safe_run tools",
      "Use ai-hooks from any MCP-capable coding agent without hooks: tools to check a command, redact text, scan for secrets and run a command with redacted output.",
@@ -261,22 +272,24 @@ def main():
 
 > {DESC}
 
-Status: pre-release, not yet published. Everything below describes what exists in the repository today.
+Status: released (v0.1.0 on GitHub, Apache-2.0). Install: `go install github.com/koalabs-ai/ai-hooks/cmd/ai-hooks@latest`, then `ai-hooks install <harness>`.
 
 What it does:
 - `ai-hooks guard`: decides before a shell command runs whether it is likely to print secrets (reading .env files, journalctl -u, docker inspect, printenv, curl -v with a token...). Exit 0 allow, 2 block, with a one-line instruction.
-- `ai-hooks redact`: filter from stdin to stdout replacing secret-shaped strings with <REDACTED:type:fingerprint>. About 40 detectors. `--json` reports counts by type, never values.
-- `ai-hooks hook claude|kimi`: hook entry points. Verified in live sessions: Claude Code (guard and output redaction), Kimi Code (guard only).
+- `ai-hooks redact`: filter from stdin to stdout replacing secret-shaped strings with <REDACTED:type:fingerprint>. 113 detectors. `--json` reports counts by type, never values.
+- `ai-hooks install claude|pi|opencode|kimi|...`: wires the hooks into a harness. Verified in live sessions: Claude Code, opencode and pi (guard and output redaction; in pi every tool's output, file reads included), Kimi Code (guard only).
 - `ai-hooks exec -- cmd`: guard, run, redact, keep the exit code.
 
 What it is not: a secret manager, a repository scanner (use gitleaks, trufflehog or detect-secrets for that), or a guarantee. Detection is by shape; known misses are listed on the numbers page. It does not stop an agent that deliberately encodes its output.
 
-Not tested: Codex CLI, opencode, Cursor, Gemini CLI and other harnesses (their vendors document hooks; no support is claimed).
+Implemented from vendor docs, not run: Codex CLI, Cursor, Gemini CLI, Copilot CLI, Windsurf, Devin.
 
 ## Docs
 - [Home]({BASE}/): overview and demo
 - [Claude Code]({BASE}/claude-code.html)
 - [Kimi Code]({BASE}/kimi-code.html)
+- [pi]({BASE}/pi.html)
+- [opencode]({BASE}/opencode.html)
 - [Any shell]({BASE}/any-shell.html)
 - [Numbers]({BASE}/numbers.html): measured on one machine, with method
 - [FAQ]({BASE}/faq.html)
