@@ -84,7 +84,8 @@ func readable(b []byte) bool {
 // wrapped extends a run that fills its line over the following lines, as base64
 // tools wrap their output: full lines of one width, the last one shorter and padded.
 // A line is taken only if it decodes to text by itself, so a word that happens to
-// follow is not swallowed. end is the offset after the run.
+// follow is not swallowed; a tail under 8 characters needs its padding (left out, it
+// shows at most 3 bytes). end is the offset after the run.
 func wrapped(s string, start, end int) int {
 	width := end - start
 	if width < 60 || width%4 != 0 || s[end-1] == '=' || start > 0 && s[start-1] != '\n' {
@@ -106,7 +107,7 @@ func wrapped(s string, start, end int) int {
 		for j < len(s) && s[j] == '=' {
 			j++
 		}
-		if j == i || (j-i)%4 != 0 || j-i > width || j < len(s) && s[j] != '\n' && s[j] != '\r' {
+		if j-i < 8 && s[j-1] != '=' || (j-i)%4 != 0 || j-i > width || j < len(s) && s[j] != '\n' && s[j] != '\r' {
 			return end
 		}
 		if _, ok := decodeB64(s[i:j]); !ok {

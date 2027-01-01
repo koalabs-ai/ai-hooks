@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -239,6 +240,17 @@ func TestCovers(t *testing.T) {
 	}{{".*", "Bash|Read", true}, {"Read|Bash|Edit", "Bash|Read", true}, {"Bash", "Bash|Read", false}, {"Bash", "*", false}} {
 		if covers(c.have, c.want) != c.ok {
 			t.Errorf("%+v", c)
+		}
+	}
+}
+
+func TestLargeFieldsDoNotHideASmallOne(t *testing.T) {
+	big := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("an ordinary line of text\n", 32000)))
+	small := base64.StdEncoding.EncodeToString([]byte("id " + fakeKey + " end"))
+	for i := 0; i < 8; i++ {
+		out := run(t, "claude", payload("PostToolUse", "mcp__a__b", "/", map[string]any{"tool_response": map[string]any{"a": big, "b": big, "c": small}}))
+		if !strings.Contains(out, "base64-secret") || strings.Contains(out, small) {
+			t.Fatalf("run %d: the small field was not looked into", i)
 		}
 	}
 }

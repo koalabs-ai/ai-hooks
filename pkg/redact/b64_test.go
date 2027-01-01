@@ -59,6 +59,7 @@ func TestBase64NextToOtherLines(t *testing.T) {
 		"64, then a word":     {pad(64) + "\ndone\n", 1, "\ndone\n"},
 		"76, then a word":     {pad(76) + "\ndone\n", 1, "\ndone\n"},
 		"76, then OK":         {pad(76) + "\nOK\nnext\n", 1, "\nOK\nnext\n"},
+		"76, then Type":       {pad(76) + "\nType\nnext\n", 1, "\nType\nnext\n"},
 		"96, then a word":     {pad(96) + "\ndone\n", 1, "\ndone\n"},
 		"accents":             {b("# Configuración de producción, año y señal\nAWS_ACCESS_KEY_ID="+key+"\n") + "\n", 1, "\n"},
 	} {

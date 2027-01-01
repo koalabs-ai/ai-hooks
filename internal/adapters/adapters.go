@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -268,6 +269,23 @@ func flatten(v any) string {
 	return strings.TrimSpace(b.String())
 }
 
+// shortFirst orders the fields so that the base64 budget is spent the same way
+// every time, and on the small fields before the large ones.
+func shortFirst(m map[string]any) []string {
+	size := func(k string) int { s, _ := m[k].(string); return len(s) }
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if a, b := size(keys[i]), size(keys[j]); a != b {
+			return a < b
+		}
+		return keys[i] < keys[j]
+	})
+	return keys
+}
+
 func walk(v any, known map[string]string, total, budget *int) any {
 	switch t := v.(type) {
 	case string:
@@ -281,7 +299,7 @@ func walk(v any, known map[string]string, total, budget *int) any {
 			t[i] = walk(t[i], known, total, budget)
 		}
 	case map[string]any:
-		for k := range t {
+		for _, k := range shortFirst(t) {
 			if isMedia(t, k) {
 				continue
 			}
