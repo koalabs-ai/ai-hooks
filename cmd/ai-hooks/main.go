@@ -25,7 +25,7 @@ import (
 	"github.com/koalabs-ai/ai-hooks/pkg/redact"
 )
 
-var version = "0.2.0-dev"
+var version = "0.3.0-dev"
 
 // moduleVersion is the module version Go records in the binary: "v0.2.0" after
 // `go install ...@v0.2.0`, "(devel)" for a local build.

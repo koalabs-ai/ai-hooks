@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
 ### Added
 - **Claude Code: every tool.** `ai-hooks install claude` now redacts the output of every tool (`Read`, `Grep`, `WebFetch`, MCP tools...), not only `Bash`. **Run `ai-hooks install claude` again to get it**; `ai-hooks status` reports an older setup as PARTLY PROTECTED and exits 1.
 - **New rule `read-secret-file`.** Claude Code's `Read` and `Grep`, and Gemini CLI's file tools, are refused on a secrets file (`.env`, `~/.aws/credentials`, a symlink to one...) with the safe command to use instead. Turn it off with `"disable": ["read-secret-file"]`. Programs that embed the guard: `guard.CheckFile`.
@@ -58,6 +60,7 @@ First public release.
 - No network access and no telemetry.
 - It is not a guarantee, a sandbox or a secret manager; see the limits in the README.
 
-[Unreleased]: https://github.com/koalabs-ai/ai-hooks/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/koalabs-ai/ai-hooks/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/koalabs-ai/ai-hooks/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/koalabs-ai/ai-hooks/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/koalabs-ai/ai-hooks/releases/tag/v0.1.0
