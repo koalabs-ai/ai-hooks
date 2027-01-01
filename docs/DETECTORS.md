@@ -121,6 +121,7 @@ The first version used shorter names. They are still accepted by `ai-hooks expla
 | `env-high-entropy` | NAME=value in an env-file shape (upper-case name, 32+ character value) where the value has high entropy and mixes letters and digits, and the name does not say hash, commit, version, id, url or similar. Conservative on purpose. |
 | `env-secret-short` | NAME=value in an env-file shape where NAME says password, secret, token, api key, credential or passphrase and the value is 6 or more characters (shorter than the other detectors need). Names that end in _FILE, _PATH, _ID, _URL and similar, placeholders and booleans are skipped. |
 | `cookie-secret` | Session-like values (names containing session, sid, token, auth, jwt, secret, key) in a Cookie: or Set-Cookie: header. Only the value is replaced. |
+| `base64-secret` | A base64 run (24+ characters, standard or URL-safe, wrapped lines joined) that decodes to text in which another detector finds a secret. The whole run is replaced. Labelled passwords and short NAME=value pairs alone do not count. |
 | `credit-card` | Payment card numbers (13 to 19 digits, valid Luhn checksum, known issuer prefix). Off by default; enable with AI_HOOKS_CARDS=1 or `redact --cards`. |
 
 ## Old names

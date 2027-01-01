@@ -49,5 +49,6 @@ var descriptions = map[string]string{
 	"env-secret-token":     "NAME=<20+ token characters> where NAME contains SECRET, TOKEN, PASSWORD, KEY-type words. Only the value is replaced.",
 	"label-secret-hex":     "A label such as secret key, api key or clave followed by = or : and 20+ hex digits.",
 	"label-secret-token":   "A label such as secret, token, password or api key followed by a quoted 20+ character value.",
+	"base64-secret":        "A base64 run (24+ characters, standard or URL-safe, wrapped lines joined) that decodes to text in which another detector finds a secret. The whole run is replaced. Labelled passwords and short NAME=value pairs alone do not count.",
 	"pem":                  "A PEM private key block, from the BEGIN line to the END line.",
 }

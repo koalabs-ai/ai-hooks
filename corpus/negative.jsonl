@@ -45,3 +45,6 @@
 {"id": "md5sum-output", "text": "d41d8cd98f00b204e9800998ecf8427e  empty.txt\n", "note": "md5sum output: a bare 32-hex value followed by a space has the exact shape of a Twilio auth token", "known_false_alarm": true}
 {"id": "password-label-pass-result", "text": "smoke 5/5 PASS: `abc`, `def`; second pass - review of the plan", "note": ""}
 {"id": "password-label-plain-word", "text": "Password: configuracion\n| Password | Notes |\nContraseña: $PASSWORD1", "note": ""}
+{"id": "base64-plain-text", "text": "data: anVzdCBhIGdyZWV0aW5nLCBub3RoaW5nIHRvIGhpZGUgaW4gdGhpcyBvbmU=", "note": "base64 of ordinary text"}
+{"id": "base64-source-code", "text": "sourceMappingURL=data:application/json;base64,ZnVuY3Rpb24gbG9naW4odXNlcikgeyBjb25zdCBwYXNzd29yZCA9IGZvcm0ucGFzc3dvcmQudmFsdWU7IHJldHVybiBwb3N0KCIvbG9naW4iLCBwYXNzd29yZCkgfQ==", "note": "base64 of source code that mentions a password"}
+{"id": "base64-json", "text": "cursor=eyJwYWdlIjozLCJhZnRlciI6IjIwMjYtMTItMzFUMTA6MDA6MDBaIiwiaWQiOjQ4MjEzfQ==", "note": "an API pagination cursor"}

@@ -38,4 +38,4 @@ The `ai-hooks mcp` server exposes `guard` (is this command safe to run?), `redac
 
 ## Limits
 
-It masks by shape. It does not catch a password in prose, a base64-encoded key or a value it has no pattern for, and it is not a sandbox. Do not rely on it to make an unsafe command safe.
+It masks by shape. It does not catch a password in prose, a hex-encoded key or a value it has no pattern for, and it is not a sandbox. Do not rely on it to make an unsafe command safe.
