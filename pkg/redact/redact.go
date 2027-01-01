@@ -786,21 +786,42 @@ func Redact(text string, known map[string]string) string {
 // RedactReport is Redact plus how many values of each type were replaced.
 // The report never contains the values.
 func RedactReport(text string, known map[string]string) (string, map[string]int) {
+	budget := B64Budget
+	return RedactBudget(text, known, &budget)
+}
+
+// RedactBudget is RedactReport for a text that comes in several pieces: budget is
+// how many characters of base64 may still be looked into, start it at B64Budget.
+func RedactBudget(text string, known map[string]string, budget *int) (string, map[string]int) {
 	if Parity {
 		return redactCore(text, known)
 	}
 	// look through what hides a secret: ANSI colour codes, zero-width characters,
 	// and \uXXXX / %XX escapes. Text with no finding is returned exactly as it came.
 	norm := normalize(text)
-	if out, counts := redactCore(norm, known); counts != nil {
+	if out, counts := redactAll(norm, known, budget); counts != nil {
 		return out, counts
 	}
 	if dec := decodeEscapes(norm); dec != norm {
-		if out, counts := redactCore(dec, known); counts != nil {
+		if out, counts := redactAll(dec, known, budget); counts != nil {
 			return out, counts
 		}
 	}
 	return text, nil
+}
+
+// redactAll is redactCore plus what it finds inside base64.
+func redactAll(text string, known map[string]string, budget *int) (string, map[string]int) {
+	out, counts := redactCore(text, known)
+	c := counts
+	if c == nil {
+		c = map[string]int{}
+	}
+	out = redactB64(out, known, c, budget)
+	if len(c) == 0 {
+		return out, nil
+	}
+	return out, c
 }
 
 func redactCore(text string, known map[string]string) (string, map[string]int) {
@@ -852,7 +873,7 @@ func Types() []string {
 		t = append(t, Display(p.kind))
 	}
 	if !Parity {
-		t = append(t, "env-high-entropy", "env-secret-short", "cookie-secret", "credit-card")
+		t = append(t, "env-high-entropy", "env-secret-short", "cookie-secret", kindB64, "credit-card")
 	}
 	return t
 }

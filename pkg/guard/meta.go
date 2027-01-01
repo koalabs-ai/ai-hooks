@@ -24,6 +24,7 @@ type RuleInfo struct {
 
 var structuralRules = []RuleInfo{
 	{"print-secret-file", "structural", "a secrets file (.env style, /proc/*/environ) read by something that prints"},
+	{"read-secret-file", "structural", "a secrets file opened with the agent's own file tool (Claude Code's Read and Grep)"},
 	{"echo-secret-var", "structural", "echo/printf of a secret-named variable to the terminal"},
 	{"dump-env", "structural", "environment dumps: env, printenv, docker inspect, systemctl show Environment, declare -p"},
 	{"xtrace", "structural", "set -x / bash -x around something that touches secrets"},

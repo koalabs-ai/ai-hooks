@@ -32,3 +32,7 @@ if r.Blocked { /* r.Rule, r.Detail */ }
 The `protected-path` rule is off until `ProtectedPaths` lists something and `Cwd` is set. A command that touches a protected path is blocked unless it is path-only (`ls`, `stat`, `wc`, `chmod`...), a trusted command or script, or a names-only reader (`cut -d= -f1`, `grep -c`...). `find` is allowed unless it uses `-exec`, `-delete` or `xargs`. Copiers (`cp`, `scp`, `curl`, `base64`, interpreters...) are always blocked.
 
 The package uses only the standard library and fails open: a panic or a command too large to analyse allows.
+
+## Files opened without a shell
+
+`guard.CheckFile(path, cwd)` (and `Checker.CheckFile`) decides whether an agent's own file tool may open a file: it applies the rules `cat FILE` would meet, follows symlinks, and reports `read-secret-file`.

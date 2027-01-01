@@ -22,6 +22,7 @@ type Status struct {
 	Guard       bool   `json:"guard"`
 	Redacts     bool   `json:"redacts"`
 	Verified    bool   `json:"verified"`
+	Outdated    bool   `json:"outdated,omitempty"` // wired by an older version that only saw Bash: run install again
 }
 
 // agentCommands are the commands that show a harness is installed on this machine.
@@ -62,13 +63,14 @@ func Statuses(project bool) []Status {
 				continue
 			}
 			s := Status{Harness: h.Name, Scope: "user", Config: path, AgentOnPath: agent,
-				Guard: h.Pre, Redacts: h.Post && h.Name != "codex", Verified: h.Status == "verified"} // install writes only Codex's PreToolUse hook
+				Guard: h.Pre, Redacts: h.Post, Verified: h.Status == "verified"}
 			if proj {
 				s.Scope = "project"
 			}
 			s.Installed, s.Bin = installedIn(h.Name, path)
 			if s.Installed {
 				s.BinOK = binRuns(s.Bin)
+				s.Outdated = !seesEveryTool(h, path)
 			}
 			out = append(out, s)
 		}

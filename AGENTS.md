@@ -22,13 +22,13 @@ ai-hooks version
 
 | Harness | Command | Status |
 |---|---|---|
-| Claude Code | `ai-hooks install claude` | verified: guard + output redaction |
+| Claude Code | `ai-hooks install claude` | verified: guard (shell and file tools) + redaction of every tool's output |
 | Kimi Code | `ai-hooks install kimi` | verified: guard only |
 | opencode | `ai-hooks install opencode` | verified: guard + output redaction |
 | pi | `ai-hooks install pi` | verified: guard + redaction of every tool's output (bash, read, grep, find, ls) |
-| Codex CLI | `ai-hooks install codex` | from vendor docs, not run |
+| Codex CLI | `ai-hooks install codex` | verified (real CLI, scripted model): guard + redaction. **Tell the user to open codex and trust the hooks with `/hooks`: until then Codex ignores them without an error** |
 | Cursor | `ai-hooks install cursor` | from vendor docs, not run (guard only) |
-| Gemini CLI | `ai-hooks install gemini` | from vendor docs, not run (guard only) |
+| Gemini CLI | `ai-hooks install gemini` | verified (real CLI, scripted model): guard (shell and file tools) + redaction of every tool's output |
 | GitHub Copilot CLI | `ai-hooks install copilot` | from vendor docs, not run |
 | Windsurf / Devin | `ai-hooks install windsurf`, `ai-hooks install devin` | from vendor docs, not run (guard only) |
 | Any MCP client (Cline, Continue, Amp, Zed, ...) | register the server `ai-hooks mcp` (see below) | verified with Claude Code's MCP client |
@@ -40,7 +40,7 @@ Add `--project` to write the project's config instead of the user's. After insta
 ai-hooks guard -- 'docker inspect web'; echo "exit $?"     # exit 2 and a one-line instruction
 printf 'AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n' | ai-hooks redact   # key replaced by <REDACTED:aws-access-key:...>
 ai-hooks test --short
-ai-hooks status                 # every agent on PATH: protected, NOT PROTECTED, or BROKEN (hook runs a missing binary); exit 1 on a gap
+ai-hooks status                 # every agent on PATH: protected, PARTLY PROTECTED (set up by an older version: run install again), NOT PROTECTED, or BROKEN (hook runs a missing binary); exit 1 on a gap
 ```
 
 ### MCP server (no hooks needed)
@@ -70,6 +70,7 @@ export BASH_ENV=~/.config/ai-hooks/shell.sh     # non-interactive bash used by a
 ### Rules for the agent itself
 
 - Do not append `# noredact` or `# ai-hooks: ok` to commands. They are for the user.
+- If an edit is refused because it carries a `<REDACTED:...>` marker, leave that line out of the edit: the file holds the real value.
 - If a command is blocked, repeat it through `ai-hooks redact` as the message says; do not look for another way to print the same value.
 - Never paste real secrets into issues, pull requests, tests or corpus files. Use fake values.
 

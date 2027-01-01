@@ -1,10 +1,13 @@
 {
   "hooks": {
     "PreToolUse": [
-      {"matcher": "Bash", "hooks": [{"type": "command", "command": "ai-hooks hook claude", "timeout": 10}]}
+      {"matcher": "Bash|Read|Grep|Edit|MultiEdit|Write|NotebookEdit", "hooks": [{"type": "command", "command": "ai-hooks hook claude", "timeout": 10}]}
     ],
     "PostToolUse": [
-      {"matcher": "Bash", "hooks": [{"type": "command", "command": "ai-hooks hook claude", "timeout": 10}]}
+      {"matcher": "*", "hooks": [{"type": "command", "command": "ai-hooks hook claude", "timeout": 10}]}
+    ],
+    "PostToolUseFailure": [
+      {"matcher": "*", "hooks": [{"type": "command", "command": "ai-hooks hook claude", "timeout": 10}]}
     ]
   }
 }

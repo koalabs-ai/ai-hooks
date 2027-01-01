@@ -65,13 +65,13 @@ type Result struct {
 	Rule       string // rule id (A..F rules use ids like "print-secret-file")
 	Detail     string // what exactly was found
 	Overridden string // "noredact" or "ok" when an override comment let a blocked command through
-	Kind       string // "redact" or "structural"
+	Kind       string // "redact", "structural" or "file"
 }
 
 // Message is the one-line instruction for the agent.
 func (r Result) Message() string {
-	if r.Kind == "redact" {
-		return msg("redact", r.Detail)
+	if r.Kind == "redact" || r.Kind == "file" {
+		return msg(r.Kind, r.Detail)
 	}
 	return msg("structural", r.Detail)
 }
@@ -80,6 +80,7 @@ var catalogs = map[string]map[string]string{
 	"en": {
 		"redact":     "{detail}. Re-run through the redactor: `<command> 2>&1 | ai-hooks redact` (or append `# noredact` to see raw output; the override is logged).",
 		"structural": "{detail}. Print names only (`cut -d= -f1`), a fingerprint (`sha256sum`) or pipe through `ai-hooks redact`; append `# ai-hooks: ok` if no secret value is printed (the override is logged).",
+		"file":       "{detail}. Use a shell command instead: `cat FILE | ai-hooks redact` shows it with the values masked, `cut -d= -f1 FILE` only the names. To change it, use `sed -i` or append with `>>`.",
 	},
 }
 
@@ -92,10 +93,14 @@ func msg(key, detail string) string {
 	if !ok {
 		c = catalogs["en"]
 	}
-	return strings.Replace(c[key], "{detail}", detail, 1)
+	t, ok := c[key]
+	if !ok { // a catalog written before this message existed
+		t = catalogs["en"][key]
+	}
+	return strings.Replace(t, "{detail}", detail, 1)
 }
 
-// RegisterCatalog adds or replaces a message catalog (keys: redact, structural).
+// RegisterCatalog adds or replaces a message catalog (keys: redact, structural, file).
 func RegisterCatalog(lang string, c map[string]string) { catalogs[lang] = c }
 
 // ---------------------------------------------------------------- engine
@@ -778,6 +783,9 @@ func (e *engine) check(cmd string, depth int) (string, string) {
 				files := e.secretFiles(stA)
 				if len(files) == 0 && e.opts.Cwd != "" && dumpers.MatchString(quoted.ReplaceAllString(st, "''")) {
 					files = e.resolvedSecretFiles(stA, e.opts.Cwd) // an alias that points at a secret counts as the secret
+				}
+				if len(files) == 0 {
+					files = globbedSecretFiles(stA)
 				}
 				if len(files) > 0 && (dumpers.MatchString(quoted.ReplaceAllString(st, "''")) || bareRedirect.MatchString(st)) && !safe && !sedInplace.MatchString(st) {
 					return "print-secret-file", "reads " + files[0] + " and prints it"
