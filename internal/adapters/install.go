@@ -58,8 +58,14 @@ func Install(o InstallOptions) ([]string, error) {
 	default:
 		msgs, err = editJSON(h, path, bin, o)
 	}
+	if h.Name == "codex" && err == nil && !o.Remove {
+		msgs = append(msgs, CodexTrust)
+	}
 	return msgs, err
 }
+
+// CodexTrust: Codex skips a hook it was not told to trust, without an error.
+const CodexTrust = "one more step: Codex ignores a new or changed hook until you trust it; start codex, type /hooks and trust the ai-hooks entries"
 
 func harnessNames() string {
 	var n []string
@@ -225,18 +231,24 @@ type spec struct {
 	nested  bool // entry lives in a {matcher, hooks:[...]} group
 }
 
+// claudePre are the Claude Code tools the guard looks at before they run: shell
+// commands, files being opened, and files being written.
+const claudePre = "Bash|Read|Grep|Edit|MultiEdit|Write|NotebookEdit"
+
 func specsFor(h Harness, bin string) (top string, wrap bool, specs []spec) {
 	c := hookCmd(bin, h.Name)
 	cmd := map[string]any{"type": "command", "command": c, "timeout": 10}
 	switch h.Name {
 	case "claude":
-		specs = []spec{{"PreToolUse", "Bash", cmd, true}, {"PostToolUse", "Bash", cmd, true}}
+		specs = []spec{{"PreToolUse", claudePre, cmd, true}, {"PostToolUse", "*", cmd, true}, {"PostToolUseFailure", "*", cmd, true}}
 		return "hooks", true, specs
 	case "codex":
-		specs = []spec{{"PreToolUse", "Bash", map[string]any{"type": "command", "command": c, "timeout": 30}, true}}
+		e := map[string]any{"type": "command", "command": c, "timeout": 30}
+		specs = []spec{{"PreToolUse", "Bash|apply_patch", e, true}, {"PostToolUse", ".*", e, true}}
 		return "hooks", true, specs
 	case "gemini":
-		specs = []spec{{"BeforeTool", "run_shell_command", map[string]any{"name": "ai-hooks", "type": "command", "command": c, "timeout": 5000}, true}}
+		e := map[string]any{"name": "ai-hooks", "type": "command", "command": c, "timeout": 10000}
+		specs = []spec{{"BeforeTool", "run_shell_command|read_file|read_many_files|grep_search|search_file_content|replace|write_file", e, true}, {"AfterTool", ".*", e, true}}
 		return "hooks", true, specs
 	case "cursor":
 		specs = []spec{{"beforeShellExecution", "", map[string]any{"command": c, "timeout": 30}, false}}

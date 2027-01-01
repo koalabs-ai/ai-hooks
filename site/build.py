@@ -11,10 +11,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 BASE = "https://koalabs-ai.github.io/ai-hooks"
 REPO = "https://github.com/koalabs-ai/ai-hooks"
-DATE = "2026-11-13"
+DATE = "2027-01-01"
 TAGLINE = "Stop AI coding agents from leaking secrets into transcripts"
 DESC = ("ai-hooks is a command guard and output redactor in one static Go binary. It blocks commands likely to print "
-        "secrets and replaces secret-shaped strings in output with <REDACTED:type:fingerprint>. Verified with Claude Code, pi, opencode, Kimi Code and MCP clients; works in any shell. No network access.")
+        "secrets and replaces secret-shaped strings in output with <REDACTED:type:fingerprint>. Works with Claude Code, Codex CLI, Gemini CLI, pi, opencode, Kimi Code and MCP clients; works in any shell. No network access.")
 
 NAV = [("index.html", "Home"), ("claude-code.html", "Claude Code"), ("kimi-code.html", "Kimi Code"),
        ("opencode.html", "opencode"), ("pi.html", "pi"), ("codex-cli.html", "Codex CLI"), ("cursor.html", "Cursor"),
@@ -22,7 +22,7 @@ NAV = [("index.html", "Home"), ("claude-code.html", "Claude Code"), ("kimi-code.
 
 FAQ = [
     ("How do I prevent Claude Code from printing secrets?",
-     "Add a PreToolUse and a PostToolUse hook on the Bash tool that run `ai-hooks hook claude`. The first blocks risky commands such as `cat .env` or `journalctl -u app` with a one-line instruction; the second rewrites the output the model sees so secret-shaped strings become <REDACTED:type:fingerprint>."),
+     "Run `ai-hooks install claude`. It adds a PreToolUse hook that blocks risky commands such as `cat .env` or `journalctl -u app`, and opening a secrets file with the Read tool, with a one-line instruction; and a PostToolUse hook that rewrites the output of every tool the model sees so secret-shaped strings become <REDACTED:type:fingerprint>."),
     ("My AI agent leaked an API key in the transcript. What now?",
      "Rotate the key first: redacting afterwards does not unsend it. Then install a guard and a redactor so the same command cannot leak it again."),
     ("How do I redact secrets from terminal output?",
@@ -34,9 +34,7 @@ FAQ = [
     ("Does it send anything over the network?",
      "No. It reads standard input and writes standard output, plus an optional local log of overrides. No telemetry."),
     ("Which agents does it support?",
-     "Verified in live sessions: Claude Code (guard and output redaction), opencode (guard and output redaction), pi (guard and redaction of every tool's output), Kimi Code (guard only), and any MCP client through `ai-hooks mcp` (tested with Claude Code's client). It also works in any shell through pipes, `ai-hooks guard` and `ai-hooks exec`. Codex CLI, Cursor, Gemini CLI, Copilot CLI, Windsurf and Devin are implemented from the vendors' documentation and have not been run."),
-    ("Does it guarantee that no secret reaches the model?",
-     "No. See the security model: detection is by shape, a deliberate agent can encode its output, and it only sees shell commands and the tools the MCP server exposes."),
+     "Verified in live sessions: Claude Code (guard and redaction of every tool's output), opencode (guard and output redaction), pi (guard and redaction of every tool's output), Kimi Code (guard only), and any MCP client through `ai-hooks mcp` (tested with Claude Code's client). It also works in any shell through pipes, `ai-hooks guard` and `ai-hooks exec`. Codex CLI and Gemini CLI (guard and output redaction) were checked with the real program and a scripted model. Cursor, Copilot CLI, Windsurf and Devin are implemented from the vendors' documentation and have not been run."),
 ]
 
 PAGES = {}
@@ -56,39 +54,42 @@ HARNESS_NOTE_UNTESTED = ("<p class=\"warn\"><strong>Status: implemented from the
 home = f"""
 <p class="lead">{e(DESC)}</p>
 <picture><source media="(prefers-color-scheme: light)" srcset="assets/ai-hooks-demo-light.gif">
-<img src="assets/ai-hooks-demo-dark.gif" width="860" alt="Terminal demo: cat .env leaks a fake AWS key; through ai-hooks redact it becomes REDACTED and user=john is untouched; the guard blocks journalctl -u; the bundled tests print 43/43 detected and 0/26 false alarms."></picture>
+<img src="assets/ai-hooks-demo-dark.gif" width="860" alt="Terminal demo: cat .env leaks a fake AWS key; through ai-hooks redact it becomes REDACTED and user=john is untouched; the guard blocks journalctl -u; the bundled tests print 128/128 detected and 0/48 false alarms."></picture>
 <h2>The problem</h2>
 <p>A coding agent runs <code>cat .env</code> or <code>journalctl -u app</code>. Every key in the output is now in the model provider's logs, in your session history and, if you are unlucky, in a pull request. ai-hooks refuses the risky command with a one-line fix, and masks anything secret-shaped in the output, so the agent keeps working without ever seeing the value.</p>
 <h2>Try it in 10 seconds</h2>
-{code("printf 'user=john\\nAWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\\n' | ai-hooks redact\n# user=john\n# AWS_ACCESS_KEY_ID=<REDACTED:aws-key-id:1a5d44a2>\n\nai-hooks guard -- 'journalctl -u app'   # exit 2, one line saying how to repeat it safely\nai-hooks test --short                    # detection and false-alarm rates on the bundled fake corpus")}
+{code("printf 'user=john\\nAWS_ACCESS_KEY_ID=AKIA" "IOSFODNN7EXAMPLE\\n' | ai-hooks redact\n# user=john\n# AWS_ACCESS_KEY_ID=<REDACTED:aws-access-key:1a5d44a2>\n\nai-hooks guard -- 'journalctl -u app'   # exit 2, one line saying how to repeat it safely\nai-hooks test --short                    # detection and false-alarm rates on the bundled fake corpus")}
 <h2>Install</h2>
-{code("go install github.com/koalabs-ai/ai-hooks/cmd/ai-hooks@latest   # once the repository is public\n# or from a checkout:\nmake build && install -m 0755 dist/ai-hooks ~/.local/bin/ai-hooks")}
+{code("go install github.com/koalabs-ai/ai-hooks/cmd/ai-hooks@latest\n# or a release binary, checksum verified:\ncurl -fsSLO https://raw.githubusercontent.com/koalabs-ai/ai-hooks/main/install.sh && sh install.sh\n\nai-hooks install claude     # or codex, gemini, pi, opencode, kimi; then restart the agent\nai-hooks status             # which agents on this machine are protected")}
 <h2>Guides by harness</h2>
 <ul>
-<li><a href="claude-code.html">Claude Code</a>: verified, guard and output redaction</li>
+<li><a href="claude-code.html">Claude Code</a>: verified, guard and redaction of every tool's output, file reads included</li>
 <li><a href="opencode.html">opencode</a>: verified, guard and output redaction</li>
 <li><a href="pi.html">pi</a>: verified, guard and redaction of every tool's output, its file-read tool included</li>
 <li><a href="kimi-code.html">Kimi Code</a>: verified, guard only</li>
 <li><a href="mcp.html">MCP</a>: verified with Claude Code's client</li>
 <li><a href="any-shell.html">Any shell</a>: verified, pipes and <code>ai-hooks exec</code></li>
-<li><a href="codex-cli.html">Codex CLI</a>, <a href="cursor.html">Cursor</a> and others: implemented from the docs, not run</li>
+<li><a href="codex-cli.html">Codex CLI</a> and Gemini CLI: guard and output redaction, checked with the real program and a scripted model</li>
+<li><a href="cursor.html">Cursor</a>, Copilot CLI, Windsurf and Devin: implemented from the docs, not run</li>
 </ul>
 <h2>Numbers and limits</h2>
-<p>On the bundled fake corpus: 127/127 secrets redacted, 0/45 clean samples touched, 4 known misses, 2 known false alarms. See <a href="numbers.html">numbers</a> for the machine and the method, and the <a href="faq.html">FAQ</a> for what it does not do.</p>
+<p>On the bundled fake corpus: 128/128 secrets redacted, 0/48 clean samples touched, 3 known misses, 2 known false alarms. See <a href="numbers.html">numbers</a> for the machine and the method, and the <a href="faq.html">FAQ</a> for what it does not do.</p>
 <p>Source: <a href="{REPO}">{REPO}</a> (Apache-2.0).</p>
 """
 page("index.html", "ai-hooks: stop AI coding agents from leaking secrets", DESC, home, h1="ai-hooks")
 
 # ---- harness pages
 page("claude-code.html", "ai-hooks for Claude Code: stop it printing secrets",
-     "How to stop Claude Code from printing secrets: a working PreToolUse and PostToolUse hook example with ai-hooks, verified on Claude Code 2.1.325.",
-     f"""<p><strong>Status: verified</strong> on Claude Code 2.1.325: a real session was blocked from running <code>journalctl -u app</code>, and the output of a harmless command was rewritten before the model saw it.</p>
+     "How to stop Claude Code from printing secrets: a working PreToolUse and PostToolUse hook example with ai-hooks, verified on Claude Code 2.1.358.",
+     f"""<p><strong>Status: verified</strong> on Claude Code 2.1.358 in real sessions: a risky command was blocked, a file read with the <code>Read</code> tool reached the model with its key masked, opening <code>.env</code> was refused, and the model was stopped from saving the mask over the real key.</p>
 <h2>How to prevent Claude Code from printing secrets</h2>
-<p>Add both hooks to <code>~/.claude/settings.json</code>. <code>ai-hooks config claude</code> prints this with your binary path.</p>
+<p>Run <code>ai-hooks install claude</code> and restart Claude Code. It adds these hooks to <code>~/.claude/settings.json</code> and leaves the rest of the file alone; <code>ai-hooks config claude</code> prints them with your binary path. If you installed a version before 0.3, run it again: the older hooks saw only shell commands.</p>
 {code('''{
   "hooks": {
-    "PreToolUse":  [{"matcher": "Bash", "hooks": [{"type": "command", "command": "ai-hooks hook claude", "timeout": 10}]}],
-    "PostToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "ai-hooks hook claude", "timeout": 10}]}]
+    "PreToolUse":         [{"matcher": "Bash|Read|Grep|Edit|MultiEdit|Write|NotebookEdit",
+                            "hooks": [{"type": "command", "command": "ai-hooks hook claude", "timeout": 10}]}],
+    "PostToolUse":        [{"matcher": "*", "hooks": [{"type": "command", "command": "ai-hooks hook claude", "timeout": 10}]}],
+    "PostToolUseFailure": [{"matcher": "*", "hooks": [{"type": "command", "command": "ai-hooks hook claude", "timeout": 10}]}]
   }
 }''')}
 <h2>A Claude Code PreToolUse hook example</h2>
@@ -96,7 +97,11 @@ page("claude-code.html", "ai-hooks for Claude Code: stop it printing secrets",
 {code('''echo '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"journalctl -u app"}}' | ai-hooks hook claude
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"ai-hooks [journalctl-unit]: ..."}}''')}
 <h2>PostToolUse: mask what the model sees</h2>
-<p>For <code>PostToolUse</code> the hook walks every string in <code>tool_response</code> and, if anything was redacted, returns the same object as <code>updatedToolOutput</code>. When nothing was redacted it prints nothing and costs about 11 ms.</p>
+<p>For <code>PostToolUse</code> the hook walks every string in <code>tool_response</code> and, if anything was redacted, returns the same object as <code>updatedToolOutput</code>. When nothing was redacted it prints nothing and costs a few milliseconds.</p>
+<h2>File reads and edits</h2>
+<p>The <code>Read</code> tool is refused on a secrets file, because a short password has no shape to mask; the reason names the safe command. Any other file is read with its secrets masked. If the model then tries to save a <code>&lt;REDACTED:...&gt;</code> marker over the value it stands for, the edit is refused, so a masked read cannot destroy a real key.</p>
+<h2>What Claude Code does not let a hook do</h2>
+<p>The output of a command that <em>failed</em> cannot be rewritten: if it holds a secret, ai-hooks tells the model not to repeat it and to ask you to rotate it. A file attached with <code>@</code> is read without a tool call; set <code>CLAUDE_CODE_DISABLE_FILE_MENTIONS=1</code> to have it read with a tool instead.</p>
 <h2>As a plugin</h2>
 <p>The repository is also a one-plugin marketplace: <code>claude plugin marketplace add koalabs-ai/ai-hooks</code>, then <code>claude plugin install ai-hooks@ai-hooks</code>. The binary must be on your <code>PATH</code>.</p>
 <p>See also: <a href="numbers.html">numbers</a>, <a href="faq.html">FAQ</a>.</p>""")
@@ -114,16 +119,15 @@ timeout = 10''')}
 <p>When Kimi tries <code>journalctl -u app</code> the tool result it gets back is the ai-hooks reason, and it quoted it to the user in the verification run. Kimi reads hooks only from the user-level config, never from a project.</p>
 <p>See also: <a href="any-shell.html">any shell</a>.</p>""")
 
-page("codex-cli.html", "ai-hooks for Codex CLI (untested)",
-     "Using ai-hooks with OpenAI Codex CLI: status, what the vendor documents, and the pipe-mode fallback that works today.",
-     f"""{HARNESS_NOTE_UNTESTED}
-<h2>What the vendor documents</h2>
-<p>Codex CLI documents <code>PreToolUse</code> and <code>PostToolUse</code> command hooks for its shell tool (a <code>hooks.json</code> or a <code>[hooks]</code> table in <code>config.toml</code>, version 0.124 or newer, at the time of writing). The payload looks like Claude Code's. <code>ai-hooks install codex</code> writes the <code>PreToolUse</code> hook (and <code>ai-hooks hook codex</code> answers it); output rewriting would use a <code>block</code> decision that replaces the result with the redacted text. Written from the documentation; not run, because Codex is not installed on the machine this was built on.</p>
-<h2>What works today</h2>
-{code('''ai-hooks guard -- 'journalctl -u app'        # exit 2 with the reason on stderr
-some-command 2>&1 | ai-hooks redact
-ai-hooks exec -- some-command''')}
-<p>Run the agent's shell commands through <code>ai-hooks exec</code> (for example with a shell wrapper or an instruction in <code>AGENTS.md</code>) to get both halves with any harness.</p>""")
+page("codex-cli.html", "ai-hooks for Codex CLI: stop it printing secrets",
+     "Stop OpenAI Codex CLI from printing secrets: hooks that block risky commands and mask the output. Includes the trust step Codex needs before a hook runs.",
+     f"""<p><strong>Status: checked</strong> on Codex CLI 0.180.0 with the real program and a scripted model (a local stand-in that asks for one command and records what it is sent): <code>journalctl -u app</code> was blocked with the reason, and a file with a fake AWS key reached the model masked, also when the command failed.</p>
+<h2>Setup</h2>
+{code("ai-hooks install codex     # writes ~/.codex/hooks.json\ncodex                      # then type /hooks and trust the ai-hooks entries")}
+<p class="warn">Do not skip the second step. Codex ignores a new or changed hook until you trust it, and shows no error.</p>
+<h2>How it works</h2>
+<p>A <code>PreToolUse</code> hook answers <code>permissionDecision: deny</code> for a risky command. A <code>PostToolUse</code> hook answers <code>decision: block</code> with the masked output as its reason, which Codex gives the model in place of the result. An <code>apply_patch</code> that would save a mask over the real value is refused.</p>
+<p>See also: <a href="claude-code.html">Claude Code</a>, <a href="any-shell.html">any shell</a>.</p>""")
 
 page("opencode.html", "ai-hooks for opencode: block commands that print secrets",
      "Guard opencode from printing secrets: an ai-hooks plugin blocks risky shell commands and redacts tool output. Verified on opencode 2.2.7.",
@@ -140,7 +144,7 @@ page("pi.html", "ai-hooks for pi: block commands that print secrets",
 {code("ai-hooks install pi             # writes ~/.pi/agent/extensions/ai-hooks.ts\nai-hooks install pi --project   # or .pi/extensions/ai-hooks.ts in this project\nai-hooks uninstall pi")}
 <p>Restart pi, or type <code>/reload</code>. The extension honours <code>PI_CODING_AGENT_DIR</code>.</p>
 <h2>How it works</h2>
-<p>A <code>tool_call</code> handler sends each <code>bash</code> command to <code>ai-hooks guard</code> and returns <code>{{block: true, reason}}</code> when it is risky; the model reads the reason and repeats the command safely. A <code>tool_result</code> handler passes the text of every tool result through <code>ai-hooks redact</code>. Because pi lets an extension rewrite any tool's result, the output of its <code>read</code>, <code>grep</code>, <code>find</code> and <code>ls</code> tools is redacted too, which most other harnesses do not allow. The binary is started with arguments, no shell. If the binary is missing, the extension lets everything through.</p>
+<p>A <code>tool_call</code> handler sends each <code>bash</code> command to <code>ai-hooks guard</code> and returns <code>{{block: true, reason}}</code> when it is risky; the model reads the reason and repeats the command safely. A <code>tool_result</code> handler passes the text of every tool result through <code>ai-hooks redact</code>. Because pi lets an extension rewrite any tool's result, the output of its <code>read</code>, <code>grep</code>, <code>find</code> and <code>ls</code> tools is redacted too. The binary is started with arguments, no shell. If the binary is missing, the extension lets everything through.</p>
 <p>See also: <a href="opencode.html">opencode</a>, <a href="any-shell.html">any shell</a>.</p>""")
 
 page("mcp.html", "ai-hooks as an MCP server: guard, redact, scan and safe_run tools",
@@ -182,9 +186,9 @@ page("numbers.html", "ai-hooks numbers: detection, false alarms, latency",
      f"""<p>Measured on one machine: Intel Core Ultra 7 155H, 22 threads, Linux 7.2, Go 1.27.4, while it was busy with other work (load average 7 to 12). Read them as conservative. Reproduce with <code>make selftest</code> and <code>make latency</code>. The per-type table is in <code>docs/DETECTION.md</code>.</p>
 <table>
 <tr><th>Measure</th><th>Result</th></tr>
-<tr><td>Detection, bundled corpus</td><td>127/127 fake secrets redacted, across 114 detector types</td></tr>
-<tr><td>False alarms, bundled corpus</td><td>0/45 clean samples touched</td></tr>
-<tr><td>Known misses</td><td>4: a short bare <code>TOKEN=value</code>, a base64-encoded key, a key split by spaces, a password in prose with no label</td></tr>
+<tr><td>Detection, bundled corpus</td><td>128/128 fake secrets redacted, across 115 detector types</td></tr>
+<tr><td>False alarms, bundled corpus</td><td>0/48 clean samples touched</td></tr>
+<tr><td>Known misses</td><td>3: a short bare <code>TOKEN=value</code>, a key split by spaces, a password in prose with no label</td></tr>
 <tr><td>Known false alarms</td><td>2: <code>md5sum</code> output (bare 32-hex), <code>password = getpass.getpass(...)</code> in code</td></tr>
 <tr><td>Binary size</td><td>3.9 MB, linux/amd64, stripped, static, no dependencies</td></tr>
 <tr><td>Cold start, hook, allowed command</td><td>5.2 ms mean, 6.1 ms p95 (150 launches) with the machine lightly loaded, against 4.0 ms for a bare process start; at load average 12: 13.7 ms against 13.0 ms. The tool adds roughly 1 to 6 ms to the cost of starting a process.</td></tr>
@@ -276,13 +280,13 @@ Status: released (v0.2.0 on GitHub, Apache-2.0). Install: `go install github.com
 
 What it does:
 - `ai-hooks guard`: decides before a shell command runs whether it is likely to print secrets (reading .env files, journalctl -u, docker inspect, printenv, curl -v with a token...). Exit 0 allow, 2 block, with a one-line instruction.
-- `ai-hooks redact`: filter from stdin to stdout replacing secret-shaped strings with <REDACTED:type:fingerprint>. 114 detectors. `--json` reports counts by type, never values.
-- `ai-hooks install claude|pi|opencode|kimi|...`: wires the hooks into a harness. Verified in live sessions: Claude Code, opencode and pi (guard and output redaction; in pi every tool's output, file reads included), Kimi Code (guard only).
+- `ai-hooks redact`: filter from stdin to stdout replacing secret-shaped strings with <REDACTED:type:fingerprint>. 115 detectors. `--json` reports counts by type, never values.
+- `ai-hooks install claude|pi|opencode|kimi|...`: wires the hooks into a harness. Verified in live sessions: Claude Code and pi (guard and redaction of every tool's output, file reads included), opencode (guard and output redaction), Kimi Code (guard only). Real CLI with a scripted model: Codex CLI (trust the hooks with /hooks) and Gemini CLI.
 - `ai-hooks exec -- cmd`: guard, run, redact, keep the exit code.
 
 What it is not: a secret manager, a repository scanner (use gitleaks, trufflehog or detect-secrets for that), or a guarantee. Detection is by shape; known misses are listed on the numbers page. It does not stop an agent that deliberately encodes its output.
 
-Implemented from vendor docs, not run: Codex CLI, Cursor, Gemini CLI, Copilot CLI, Windsurf, Devin.
+Implemented from vendor docs, not run: Cursor, Copilot CLI, Windsurf, Devin.
 
 ## Docs
 - [Home]({BASE}/): overview and demo
@@ -290,6 +294,7 @@ Implemented from vendor docs, not run: Codex CLI, Cursor, Gemini CLI, Copilot CL
 - [Kimi Code]({BASE}/kimi-code.html)
 - [pi]({BASE}/pi.html)
 - [opencode]({BASE}/opencode.html)
+- [Codex CLI]({BASE}/codex-cli.html)
 - [Any shell]({BASE}/any-shell.html)
 - [Numbers]({BASE}/numbers.html): measured on one machine, with method
 - [FAQ]({BASE}/faq.html)

@@ -37,7 +37,7 @@ func cmdStatus(args []string) int {
 		}
 	}
 	for _, s := range st {
-		if (s.Installed && !s.BinOK) || (s.Scope == "user" && s.AgentOnPath != "" && !wiredSomewhere[s.Harness]) {
+		if (s.Installed && (!s.BinOK || s.Outdated)) || (s.Scope == "user" && s.AgentOnPath != "" && !wiredSomewhere[s.Harness]) {
 			gaps++
 		}
 	}
@@ -64,6 +64,8 @@ func cmdStatus(args []string) int {
 		switch {
 		case s.Installed && !s.BinOK:
 			state = fmt.Sprintf("BROKEN: runs %q, which is missing; run: ai-hooks install %s", s.Bin, s.Harness)
+		case s.Outdated:
+			state = "PARTLY PROTECTED: set up by an older version, some tools are not covered; run: ai-hooks install " + s.Harness
 		case s.Installed:
 			state = "protected: " + covers(s)
 		case s.Scope == "user" && s.AgentOnPath != "" && !wiredSomewhere[s.Harness]:
@@ -95,9 +97,12 @@ func covers(s adapters.Status) string {
 	c := "guard"
 	if s.Redacts {
 		c += " + redaction"
-		if s.Harness == "pi" {
+		if s.Harness == "pi" || s.Harness == "claude" || s.Harness == "gemini" || s.Harness == "codex" {
 			c += " (every tool)"
 		}
+	}
+	if s.Harness == "codex" {
+		c += "; only once trusted in codex (/hooks)"
 	}
 	if !s.Verified {
 		c += ", from vendor docs (not run)"

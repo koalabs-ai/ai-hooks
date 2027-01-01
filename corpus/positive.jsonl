@@ -125,7 +125,7 @@
 {"id": "env-short-1", "type": "env-secret-short", "template": "APP_DB_PASSWORD=[[{{alnum:9}}]]"}
 {"id": "env-short-2", "type": "env-secret-short", "template": "export ADMIN_TOKEN=\"[[{{alnum:8}}]]\""}
 {"id": "miss-bare-token", "type": "none", "template": "TOKEN=[[{{alnum:4}}]]", "known_miss": true, "note": "a bare TOKEN= with a short value (under 6 characters) is not matched; longer values after TOKEN-like names are redacted as env-secret-short"}
-{"id": "miss-base64", "type": "none", "template": "payload [[c2stcHJvai1BQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWjEyMzQ1Ng==]]", "known_miss": true, "note": "base64 of a key (the model could decode it)"}
+{"id": "base64-openai-key", "type": "base64-secret", "template": "payload [[c2stcHJvai1BQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWjEyMzQ1Ng==]]"}
 {"id": "miss-spaced", "type": "none", "template": "key: [[sk- proj- abcdefghij klmnopqrst uvwxyz0123]]", "known_miss": true, "note": "a key split by spaces"}
 {"id": "miss-prose-password", "type": "none", "template": "my password is [[Tr0ub4dor&3xylophone]]", "known_miss": true, "note": "a password in prose with no label shape"}
 {"id": "password-label-4", "type": "password-label", "template": "pwd = '[[hunter2]]'"}

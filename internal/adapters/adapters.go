@@ -2,6 +2,7 @@
 package adapters
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -28,9 +29,9 @@ var Harnesses = []Harness{
 	{"kimi", true, false, "verified"},
 	{"opencode", true, true, "verified"},
 	{"pi", true, true, "verified"},
-	{"codex", true, true, "docs"},
+	{"codex", true, true, "verified"},
 	{"cursor", true, false, "docs"},
-	{"gemini", true, false, "docs"},
+	{"gemini", true, true, "verified"},
 	{"copilot", true, true, "docs"},
 	{"windsurf", true, false, "docs"},
 	{"devin", true, false, "docs"},
@@ -48,6 +49,10 @@ func known(name string) (Harness, bool) {
 // event is the harness-neutral view of one hook payload.
 type event struct {
 	post     bool
+	failed   bool // the tool failed: its error text is in response
+	tool     string
+	input    map[string]any
+	cwd      string
 	cmd      string
 	response json.RawMessage // PostToolUse: the tool's output, in the harness's own shape
 }
@@ -61,16 +66,27 @@ func strField(m map[string]any, keys ...string) string {
 	return ""
 }
 
+// decode keeps numbers as they are written: a 64-bit id must survive the trip.
+func decode(b []byte, v any) error {
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	return d.Decode(v)
+}
+
 func parse(raw []byte) (event, bool) {
 	var m map[string]any
-	if json.Unmarshal(raw, &m) != nil {
+	if decode(raw, &m) != nil {
 		return event{}, false
 	}
 	var ev event
 	name := strings.ToLower(strField(m, "hook_event_name", "event", "agent_action_name", "hookEventName"))
 	ev.post = strings.Contains(name, "post") || strings.Contains(name, "after")
+	ev.failed = ev.post && strings.Contains(name, "failure")
+	ev.tool = strField(m, "tool_name")
+	ev.cwd = strField(m, "cwd")
 	// the command, wherever this harness keeps it
 	if ti, ok := m["tool_input"].(map[string]any); ok {
+		ev.input = ti
 		ev.cmd = strField(ti, "command", "cmd")
 	}
 	if ev.cmd == "" {
@@ -99,6 +115,9 @@ func parse(raw []byte) (event, bool) {
 			break
 		}
 	}
+	if s := strField(m, "error"); ev.failed && s != "" {
+		ev.response, _ = json.Marshal(s)
+	}
 	return ev, true
 }
 
@@ -123,6 +142,13 @@ func Run(harness string, in io.Reader, out, errw io.Writer) int {
 }
 
 func pre(h Harness, ev event, out, errw io.Writer) int {
+	if kind, ok := fileTools[h.Name][ev.tool]; ok {
+		ev.tool = kind
+		if reason := preFileTool(ev); reason != "" {
+			return deny(h, reason, out, errw)
+		}
+		return 0
+	}
 	if ev.cmd == "" {
 		return 0
 	}
@@ -133,7 +159,11 @@ func pre(h Harness, ev event, out, errw io.Writer) int {
 	if !r.Blocked {
 		return 0
 	}
-	reason := "ai-hooks [" + r.Rule + "]: " + r.Message()
+	return deny(h, "ai-hooks ["+r.Rule+"]: "+r.Message(), out, errw)
+}
+
+// deny refuses the call in the harness's own format.
+func deny(h Harness, reason string, out, errw io.Writer) int {
 	switch h.Name {
 	case "claude", "kimi", "codex":
 		return emit(out, map[string]any{"hookSpecificOutput": map[string]any{
@@ -162,14 +192,21 @@ func post(h Harness, ev event, out io.Writer) int {
 		return 0
 	}
 	var v any
-	if json.Unmarshal(ev.response, &v) != nil {
+	if decode(ev.response, &v) != nil {
 		return 0
 	}
 	known := redact.LoadKnown()
 	total := 0
-	v = walk(v, known, &total)
+	budget := redact.B64Budget
+	v = walk(v, known, &total, &budget)
 	if total == 0 {
 		return 0
+	}
+	if ev.failed { // Claude Code lets no hook rewrite the output of a failed tool: say so, so the key gets rotated
+		if h.Name != "claude" {
+			return 0
+		}
+		return emit(out, map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PostToolUseFailure", "additionalContext": failedNote}})
 	}
 	switch h.Name {
 	case "claude":
@@ -181,14 +218,38 @@ func post(h Harness, ev event, out io.Writer) int {
 	case "codex":
 		// Codex has no output-rewrite field; a "block" decision replaces the result with the reason text.
 		return emit(out, map[string]any{"decision": "block", "reason": flatten(v)})
+	case "gemini":
+		// Gemini CLI: "deny" after the tool ran hides its output and sends the reason in its place.
+		if m, ok := v.(map[string]any); ok && m["llmContent"] != nil {
+			v = m["llmContent"]
+		}
+		return emit(out, map[string]any{"decision": "deny", "reason": maskedNote + flatten(v)})
 	}
 	return 0
+}
+
+// onlyText: nothing is lost when only the text fields of a result are kept.
+func onlyText(m map[string]any) bool {
+	for k := range m {
+		switch k {
+		case "stdout", "stderr", "textResultForLlm", "output", "text", "type", "interrupted", "isImage", "resultType":
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func flatten(v any) string {
 	switch t := v.(type) {
 	case string:
 		return t
+	case []any: // content parts
+		var parts []string
+		for _, x := range t {
+			parts = append(parts, flatten(x))
+		}
+		return strings.Join(parts, "\n")
 	case map[string]any:
 		var parts []string
 		for _, k := range []string{"stdout", "stderr", "textResultForLlm", "output", "text"} {
@@ -196,29 +257,35 @@ func flatten(v any) string {
 				parts = append(parts, s)
 			}
 		}
-		if len(parts) > 0 {
+		if len(parts) > 0 && onlyText(t) {
 			return strings.Join(parts, "\n")
 		}
 	}
-	b, _ := json.Marshal(v)
-	return string(b)
+	var b bytes.Buffer
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	e.Encode(v)
+	return strings.TrimSpace(b.String())
 }
 
-func walk(v any, known map[string]string, total *int) any {
+func walk(v any, known map[string]string, total, budget *int) any {
 	switch t := v.(type) {
 	case string:
-		s, c := redact.RedactReport(t, known)
+		s, c := redact.RedactBudget(t, known, budget)
 		for _, n := range c {
 			*total += n
 		}
 		return s
 	case []any:
 		for i := range t {
-			t[i] = walk(t[i], known, total)
+			t[i] = walk(t[i], known, total, budget)
 		}
 	case map[string]any:
 		for k := range t {
-			t[k] = walk(t[k], known, total)
+			if isMedia(t, k) {
+				continue
+			}
+			t[k] = walk(t[k], known, total, budget)
 		}
 	}
 	return v

@@ -28,8 +28,8 @@ func TestInstallClaudeKeepsOtherSettingsAndIsIdempotent(t *testing.T) {
 		}
 	}
 	s := read(t, p)
-	if strings.Count(s, "/opt/ai-hooks hook claude") != 2 {
-		t.Errorf("expected exactly one Pre and one Post entry:\n%s", s)
+	if strings.Count(s, "/opt/ai-hooks hook claude") != 3 {
+		t.Errorf("expected exactly one entry per event:\n%s", s)
 	}
 	for _, keep := range []string{`"theme": "dark"`, "echo done", "my-edit-hook"} {
 		if !strings.Contains(s, keep) {
@@ -220,7 +220,11 @@ func TestPostRewriteForHarnessesThatCanDoIt(t *testing.T) {
 	if strings.Contains(out, secret) || !strings.Contains(out, `"decision":"block"`) {
 		t.Errorf("codex: %q", out)
 	}
-	for _, h := range []string{"kimi", "cursor", "gemini", "windsurf", "devin"} {
+	out, _, _ = hook(t, "gemini", `{"hook_event_name":"AfterTool","tool_name":"run_shell_command","tool_response":{"llmContent":"k `+secret+`"}}`)
+	if strings.Contains(out, secret) || !strings.Contains(out, `"decision":"deny"`) {
+		t.Errorf("gemini: %q", out)
+	}
+	for _, h := range []string{"kimi", "cursor", "windsurf", "devin"} {
 		if out, _, _ := hook(t, h, `{"hook_event_name":"PostToolUse","tool_response":{"stdout":"`+secret+`"}}`); out != "" {
 			t.Errorf("%s cannot rewrite output but printed %q", h, out)
 		}

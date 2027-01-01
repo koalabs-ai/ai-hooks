@@ -4,6 +4,8 @@ on:
     tags: ['v*']
 permissions:
   contents: write
+  id-token: write      # signs the attestation below; no key is stored anywhere
+  attestations: write
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
@@ -21,3 +23,8 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Signed proof that these archives were built here, from this tag:
+      #   gh attestation verify ai-hooks_*.tar.gz -R koalabs-ai/ai-hooks
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt

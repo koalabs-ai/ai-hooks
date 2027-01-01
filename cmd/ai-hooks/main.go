@@ -72,7 +72,7 @@ usage:
   ai-hooks rules [list [--json] | schema | validate FILE]        the guard rules and their JSON schema
   ai-hooks version
 
-harnesses: claude, kimi, opencode, pi (verified here); codex, cursor, gemini, copilot, windsurf, devin (from vendor docs, not run)
+harnesses: claude, kimi, opencode, pi, codex, gemini (verified here); cursor, copilot, windsurf, devin (from vendor docs, not run)
 
 exit codes: 0 ok / allowed / nothing found; 1 findings (scan) or failed self-test; 2 blocked by the guard or bad usage
 

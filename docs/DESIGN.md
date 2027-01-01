@@ -11,7 +11,7 @@
 Redaction has two layers, applied in this order:
 
 1. **By value**: a file of `sha256 label` lines (`AI_HOOKS_KNOWN_HASHES`). A token with no recognisable shape is still caught if you registered its hash. The file holds hashes, never values.
-2. **By shape**: 114 detectors (cloud and API keys, tokens of the common providers, JWTs, PEM/OpenSSH/PGP/PuTTY private keys, passwords in URLs and connection strings, headers, cookies, `.netrc`, TOTP seeds, `NAME=value` where the name says secret or the value has high entropy). `ai-hooks explain` lists them; `docs/DETECTORS.md` is the table.
+2. **By shape**: 115 detectors (cloud and API keys, tokens of the common providers, JWTs, PEM/OpenSSH/PGP/PuTTY private keys, passwords in URLs and connection strings, headers, cookies, `.netrc`, TOTP seeds, `NAME=value` where the name says secret or the value has high entropy). `ai-hooks explain` lists them; `docs/DETECTORS.md` is the table.
 
 Before matching, the text is normalised (ANSI colour codes and zero-width characters removed; `\uXXXX`, `\xNN` and `%XX` escapes decoded; UTF-16 input decoded). Text with no finding is returned exactly as it came; text with a finding is returned normalised and redacted.
 
@@ -64,11 +64,13 @@ Every harness gets the same core through `ai-hooks hook <harness>`: a JSON paylo
 
 | harness | before a command | after a command |
 |---|---|---|
-| Claude Code | `PreToolUse` on `Bash`: JSON `permissionDecision: deny` with the one-line reason | `PostToolUse`: `updatedToolOutput` replaces what the model sees with a redacted copy of the same shape |
+| Claude Code | `PreToolUse` on `Bash`, `Read`, `Grep` and the editing tools: JSON `permissionDecision: deny` with the one-line reason | `PostToolUse` on every tool: `updatedToolOutput` replaces what the model sees with a redacted copy of the same shape. `PostToolUseFailure` allows no rewrite: a warning is added |
 | Kimi Code | `PreToolUse` on `Bash`, same payload and answer | not available: the harness cannot rewrite tool output. Use `ai-hooks exec` or a pipe |
 | opencode | a plugin (`tool.execute.before` throws to block) | the same plugin rewrites the tool result |
 | pi | an extension in `~/.pi/agent/extensions/` (`tool_call` returns `{block: true, reason}`) | the same extension's `tool_result` handler rewrites the text of every tool's result, not only bash |
-| Codex CLI, Cursor, Gemini CLI, Copilot CLI, Windsurf, Devin | each vendor's documented hook (implemented from the docs, not run) | Codex and Copilot only |
+| Codex CLI | `PreToolUse` on `Bash` and `apply_patch`, same JSON | `PostToolUse`: `decision: block`, whose reason (the redacted output) replaces the result. Codex runs a hook only after the user trusts it |
+| Gemini CLI | `BeforeTool` on the shell and file tools: `decision: deny` | `AfterTool` on every tool: `decision: deny`, whose reason (the redacted output) replaces the result |
+| Cursor, Copilot CLI, Windsurf, Devin | each vendor's documented hook (implemented from the docs, not run) | Copilot only |
 | MCP clients | `guard` tool | `redact`, `scan` and `safe_run` tools |
 | any shell | `ai-hooks guard` (exit 0 allow, 2 block) | `ai-hooks redact` (pipe) or `ai-hooks exec -- cmd` (guard, run, redact, keep the exit code) |
 

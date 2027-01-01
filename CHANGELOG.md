@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- **Claude Code: every tool.** `ai-hooks install claude` now redacts the output of every tool (`Read`, `Grep`, `WebFetch`, MCP tools...), not only `Bash`. **Run `ai-hooks install claude` again to get it**; `ai-hooks status` reports an older setup as PARTLY PROTECTED and exits 1.
+- **New rule `read-secret-file`.** Claude Code's `Read` and `Grep`, and Gemini CLI's file tools, are refused on a secrets file (`.env`, `~/.aws/credentials`, a symlink to one...) with the safe command to use instead. Turn it off with `"disable": ["read-secret-file"]`. Programs that embed the guard: `guard.CheckFile`.
+- **A mask is not written over a secret.** An edit that carries the `<REDACTED:...>` marker of a value the file really holds is refused (Claude Code, Gemini CLI, Codex `apply_patch`).
+- **Codex CLI and Gemini CLI: output redaction**, and both checked with the real program (Codex 0.180.0, Gemini 0.43.0) against a scripted model. Codex ignores a hook until you trust it with `/hooks`; `install` and `status` now say so.
+- **Base64.** A base64 run that decodes to text with a secret in it is replaced (`base64-secret`): standard or URL-safe, padded or not, and wrapped over several lines when the text is redacted as a whole. Not looked into: base64 of UTF-16 text, a run glued to a URL path, and more than 2 MB of encoded text at once. Corpus: 128/128 detected, 0/48 false alarms, 3 known misses.
+- **Globs.** `cat .e*` and similar globs that expand to a secrets file are blocked like the file itself.
+- **Failed commands in Claude Code.** Its hooks cannot change the output of a failed command; when that output holds a secret the model is told not to repeat it and to ask for a rotation.
+- **Signed releases.** Each archive gets a build attestation: `gh attestation verify FILE -R koalabs-ai/ai-hooks`.
+
+### Fixed
+- Images and PDFs returned by a tool pass through the redactor untouched.
+- Large integers in a tool's result keep all their digits when the result is redacted.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

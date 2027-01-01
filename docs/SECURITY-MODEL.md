@@ -8,12 +8,14 @@ A cooperative coding agent runs commands to do its job. Some of those commands p
 
 ## What it does not stop
 
-- **A malicious or prompt-injected agent that wants the secret.** It can encode the value (base64, hex, split it, reverse it), write it to a file and read it back, read it with a tool the hooks do not cover (the agent's own file-read tool, an MCP tool, a browser), or edit the hook configuration. The guard is a seatbelt, not a sandbox. If you need containment, run the agent in a sandbox that does not hold the secrets.
+- **A malicious or prompt-injected agent that wants the secret.** It can encode the value (hex, encrypt it, split it, reverse it), write it to a file and read it back, read it with a tool the hooks do not cover, or edit the hook configuration. The guard is a seatbelt, not a sandbox. If you need containment, run the agent in a sandbox that does not hold the secrets.
 - **A writable configuration.** The hook configuration and the rules file are plain files the agent's user can write. An agent that edits them can switch the guard off or add `allow` rules.
 - **Overrides.** `# noredact` and `# ai-hooks: ok` exist for a person who knows the output is safe. Text an agent has read could suggest them, so in a setting where agents read untrusted text set `AI_HOOKS_NO_OVERRIDE=1` (strict mode: no comment switches the guard off). Overrides are logged either way.
-- **Secrets with no recognisable shape.** Detection is by shape (prefixes, labels, structures) plus values you register by hash. A password in prose, a bare `TOKEN=value`, a base64-encoded key and a key split across lines pass. `ai-hooks test` lists the known misses.
-- **Anything the hooks never see.** Only shell commands (and, with the MCP server, the tools it exposes). Output of other tools, files the agent reads directly, and text the user types are not covered.
-- **A deliberately opaque command.** Shell aliases and functions, `eval` of computed strings, `bash -c "$(echo ... | base64 -d)"`, scripts that read a secret and print it (`python3 script.py`), `X=$(cat file); echo "$X"`, and file-name obfuscation (`cat .e*`) are not understood by the guard. The redactor still masks shaped secrets in their output when a PostToolUse hook, `exec` or a pipe is in place.
+- **Secrets with no recognisable shape.** Detection is by shape (prefixes, labels, structures) plus values you register by hash. A password in prose, a bare `TOKEN=value`, a hex-encoded key and a key split across lines pass. `ai-hooks test` lists the known misses.
+- **Anything the hooks never see.** Text the user types, files attached with `@` in Claude Code (`CLAUDE_CODE_DISABLE_FILE_MENTIONS=1` turns those into tool reads), and, in harnesses whose hooks cover the shell only (opencode, Kimi Code, Cursor, Copilot CLI, Windsurf, Devin), the output of every other tool.
+- **The output of a failed command in Claude Code.** Its hooks can add a note to a failed tool call but not change what it printed. ai-hooks adds a warning when that text holds a secret.
+- **A mask written back by a shell command.** The editing tools of Claude Code, Gemini CLI and Codex are refused when they would save a `<REDACTED:...>` marker over the value it stands for; `cat > file <<EOF` is not checked.
+- **A deliberately opaque command.** Shell aliases and functions, `eval` of computed strings, `bash -c "$(echo ... | base64 -d)"`, scripts that read a secret and print it (`python3 script.py`), `X=$(cat file); echo "$X"` are not understood by the guard. The redactor still masks shaped secrets in their output when a PostToolUse hook, `exec` or a pipe is in place.
 - **Data after the fact.** Redaction runs after the command ran: side effects have happened, and a secret that already reached a transcript stays there. Rotate it.
 
 ## How the pieces behave
@@ -55,6 +57,7 @@ A fingerprint (`<REDACTED:type:5a976826>`) is the first 8 hex digits of **HMAC-S
 - Runtime dependencies: none outside the Go standard library (`go.mod` has no `require` lines).
 - Binaries are built with `CGO_ENABLED=0 -trimpath`; releases carry SHA-256 checksums and an SBOM.
 - `install.sh` downloads the release archive and its `checksums.txt` from the same release and refuses to install on a mismatch (set `AI_HOOKS_SHA256` to pin the checksum yourself). The README fetches the script to a file first, rather than piping it into a shell, so you can read it. A checksum from the same origin as the archive protects against corruption and partial compromise, not against a compromised release.
+- From 0.3.0, each release carries a signed build attestation (Sigstore, through GitHub): proof that the archive was built by this repository's release workflow from that tag. Check one with `gh attestation verify ai-hooks_*.tar.gz -R koalabs-ai/ai-hooks`.
 - GitHub Actions in this repository are pinned to commit SHAs.
 
 ## Reporting a problem

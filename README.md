@@ -22,20 +22,22 @@ ai-hooks status                # which agents on this machine are protected, whi
 
 | Harness | Setup | Guard (blocks a command) | Redacts output | Status |
 |---|---|---|---|---|
-| Claude Code | `ai-hooks install claude` | yes | yes | **verified** |
+| Claude Code | `ai-hooks install claude` | yes, its file tools included | yes, every tool: shell, file reads, search, web, MCP | **verified** |
 | opencode | `ai-hooks install opencode` | yes | yes | **verified** |
 | pi | `ai-hooks install pi` | yes | yes, also pi's own `read`, `grep`, `find` and `ls` tools | **verified** |
 | Kimi Code | `ai-hooks install kimi` | yes | no (not possible in its hooks) | **verified** |
 | Any MCP client | `ai-hooks mcp` (tools `guard`, `redact`, `scan`, `safe_run`) | on request | on request | **verified** with Claude Code's MCP client |
 | Any shell, any agent | `ai-hooks exec -- cmd`, `cmd \| ai-hooks redact`, `ai-hooks shell-init` | yes | yes | **verified** |
-| Codex CLI, Cursor, Gemini CLI, Copilot CLI, Windsurf, Devin | `ai-hooks install <name>` | yes | Codex and Copilot only | implemented from the vendors' docs (2026-11-13), **not run** |
+| Codex CLI | `ai-hooks install codex`, then trust the hooks in codex with `/hooks` | yes | yes | **verified** on 0.180.0 (real CLI, scripted model) |
+| Gemini CLI | `ai-hooks install gemini` | yes, its file tools included | yes, every tool | **verified** on 0.43.0 (real CLI, scripted model) |
+| Cursor, Copilot CLI, Windsurf, Devin | `ai-hooks install <name>` | yes | Copilot only | implemented from the vendors' docs (2026-11-13), **not run** |
 | Cline, Continue, Amp, Aider | MCP server, `exec` or the shell shim | via those | via those | no native hook used |
 
-"Verified" means run for real on one machine in a live agent session, with the result read back from the session. Nothing else is claimed.
+"Verified" means run for real on one machine in a live agent session, with the result read back from the session. "Real CLI, scripted model" means the real program ran with its hooks, against a local stand-in for the model that asks for one command and records what it is sent. Nothing else is claimed.
 
 ## Questions people (and agents) ask
 
-**How do I stop Claude Code from printing secrets?** `ai-hooks install claude` adds a `PreToolUse` hook that blocks risky `Bash` commands with a reason the model reads, and a `PostToolUse` hook that rewrites the output the model sees. See [the Claude Code guide](site/claude-code.html) for a working hook example.
+**How do I stop Claude Code from printing secrets?** `ai-hooks install claude` adds a `PreToolUse` hook that blocks risky `Bash` commands, and opening a secrets file with the `Read` tool, with a reason the model reads; and a `PostToolUse` hook that rewrites the output of every tool before the model sees it. See [the Claude Code guide](site/claude-code.html) for a working hook example.
 
 **My AI agent leaked an API key in the transcript. What now?** Rotate the key first: redacting afterwards does not unsend it. Then install a guard so it cannot happen the same way again.
 
@@ -49,11 +51,11 @@ ai-hooks status                # which agents on this machine are protected, whi
 
 ## What it does
 
-**Guard.** Before a command runs it looks for the usual accidents and refuses with one line saying how to repeat it safely: reading `.env` and credential files (`~/.aws/credentials`, `.netrc`, `.npmrc`, keys), `journalctl -u`, `systemctl cat`, `docker inspect`, `docker compose config`, `printenv`/`env`, `kubectl get secret` and `config view --raw`, `terraform output/show`, cloud CLIs that print tokens (`aws`, `gcloud`, `az`, `gh auth token`), secret managers (`vault`, `op`, `bw`, `pass`, `sops`), `git config --list`, shell history, `ps e`, `/proc/*/environ`, `curl -v` with a token, `set -x` around secrets, and the same inside `ssh '...'`, `sh -c`, `eval`, heredocs and `$(...)`. `ai-hooks rules list` shows all 33 rules. A command is fine when its output goes through `ai-hooks redact`, to a names-only filter (`cut -d= -f1`), to a count or hash, or to `/dev/null`. Overrides (`# noredact`, `# ai-hooks: ok`) are explicit and logged; `AI_HOOKS_NO_OVERRIDE=1` turns them off. Add your own rules in a JSON file ([schema](pkg/guard/rules.schema.json)).
+**Guard.** Before a command runs it looks for the usual accidents and refuses with one line saying how to repeat it safely: reading `.env` and credential files (`~/.aws/credentials`, `.netrc`, `.npmrc`, keys), `journalctl -u`, `systemctl cat`, `docker inspect`, `docker compose config`, `printenv`/`env`, `kubectl get secret` and `config view --raw`, `terraform output/show`, cloud CLIs that print tokens (`aws`, `gcloud`, `az`, `gh auth token`), secret managers (`vault`, `op`, `bw`, `pass`, `sops`), `git config --list`, shell history, `ps e`, `/proc/*/environ`, `curl -v` with a token, `set -x` around secrets, and the same inside `ssh '...'`, `sh -c`, `eval`, heredocs and `$(...)`. `ai-hooks rules list` shows all 35 rules. A command is fine when its output goes through `ai-hooks redact`, to a names-only filter (`cut -d= -f1`), to a count or hash, or to `/dev/null`. Overrides (`# noredact`, `# ai-hooks: ok`) are explicit and logged; `AI_HOOKS_NO_OVERRIDE=1` turns them off. Add your own rules in a JSON file ([schema](pkg/guard/rules.schema.json)).
 
-**Redactor.** A filter from stdin to stdout with 114 detectors ([list](docs/DETECTORS.md)): cloud (AWS, Google Cloud, Azure, DigitalOcean, Cloudflare), AI providers (OpenAI, Anthropic, Hugging Face, Groq, OpenRouter, xAI and more), code hosts and registries (GitHub, GitLab, npm, PyPI, crates.io, Docker Hub), payments, chat and email, infrastructure (Tailscale, Vault, Terraform, Kubernetes), private keys (PEM, OpenSSH, PGP, PuTTY, age, WireGuard), JWTs, passwords in URLs and connection strings, headers, cookies, `.netrc`, TOTP seeds and `NAME=value` with a high-entropy value; optional Luhn-checked card numbers. The same secret always gets the same fingerprint (a keyed hash: [how](docs/SECURITY-MODEL.md#fingerprints)), so two lines can be recognised as holding one value without revealing it. It sees through ANSI colour codes, zero-width characters, `\uXXXX`/`%XX` escapes and UTF-16 input. `--json` reports counts by type, never values. Register values with no recognisable shape by sha256 (`AI_HOOKS_KNOWN_HASHES`).
+**Redactor.** A filter from stdin to stdout with 115 detectors ([list](docs/DETECTORS.md)): cloud (AWS, Google Cloud, Azure, DigitalOcean, Cloudflare), AI providers (OpenAI, Anthropic, Hugging Face, Groq, OpenRouter, xAI and more), code hosts and registries (GitHub, GitLab, npm, PyPI, crates.io, Docker Hub), payments, chat and email, infrastructure (Tailscale, Vault, Terraform, Kubernetes), private keys (PEM, OpenSSH, PGP, PuTTY, age, WireGuard), JWTs, passwords in URLs and connection strings, headers, cookies, `.netrc`, TOTP seeds and `NAME=value` with a high-entropy value; optional Luhn-checked card numbers. The same secret always gets the same fingerprint (a keyed hash: [how](docs/SECURITY-MODEL.md#fingerprints)), so two lines can be recognised as holding one value without revealing it. It sees through ANSI colour codes, zero-width characters, `\uXXXX`/`%XX` escapes, base64 and UTF-16 input. `--json` reports counts by type, never values. Register values with no recognisable shape by sha256 (`AI_HOOKS_KNOWN_HASHES`).
 
-**Also:** `ai-hooks status` (every agent found on `PATH`, whether its hooks are in place and whether the binary they run still exists; `--json`, exit 1 on a gap, so it fits a dotfiles check or CI), `ai-hooks scan` (text, JSON or SARIF 2.1.0; exit 1 on findings), a GitHub Action ([`action.yml`](action.yml)), an agent skill ([`skills/ai-hooks`](skills/ai-hooks/SKILL.md)), a Claude Code plugin (`.claude-plugin/`), and machine-readable output everywhere (`rules list --json`, `rules schema`, documented exit codes). Agents: see [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt).
+**Also:** `ai-hooks status` (every agent found on `PATH`, whether its hooks are in place and complete, and whether the binary they run still exists; `--json`, exit 1 on a gap, so it fits a dotfiles check or CI), `ai-hooks scan` (text, JSON or SARIF 2.1.0; exit 1 on findings), a GitHub Action ([`action.yml`](action.yml)), an agent skill ([`skills/ai-hooks`](skills/ai-hooks/SKILL.md)), a Claude Code plugin (`.claude-plugin/`), and machine-readable output everywhere (`rules list --json`, `rules schema`, documented exit codes). Agents: see [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt).
 
 ## Numbers
 
@@ -61,9 +63,9 @@ Measured on one machine (Intel Core Ultra 7 155H, 22 threads, Linux 7.2, Go 1.27
 
 | | |
 |---|---|
-| Detection, bundled corpus | **127/127** fake secrets redacted, across 114 detector types ([table by type](docs/DETECTION.md)) |
-| False alarms, bundled corpus | **0/45** clean samples touched (git SHAs, UUIDs, systemd invocation ids, lockfile hashes, base64 images, placeholders, prose, code) |
-| Known misses | 4, listed by `ai-hooks test` |
+| Detection, bundled corpus | **128/128** fake secrets redacted, across 115 detector types ([table by type](docs/DETECTION.md)) |
+| False alarms, bundled corpus | **0/48** clean samples touched (git SHAs, UUIDs, systemd invocation ids, lockfile hashes, base64 images and text, placeholders, prose, code) |
+| Known misses | 3, listed by `ai-hooks test` |
 | Known false alarms | 2, listed by `ai-hooks test` |
 | Binary | 3.9 MB (linux/amd64, stripped, static, no dependencies); 3.7 to 4.1 MB on the other platforms |
 | Cold start | a hook call for an allowed command: **5.2 ms** mean (6.1 ms p95, 150 launches) when the machine was lightly loaded, against 4.0 ms for a bare `ai-hooks version`. Measured again at load average 12 (the machine stayed busy): bare start 13.0 ms, hook for an allowed command 13.7 ms, `redact` on a small text 18.9 ms, hook with output to rewrite 18.2 ms. In every run the tool adds roughly 1 to 6 ms to the cost of starting a process; the Python original it descends from took about 91 ms |
@@ -74,13 +76,15 @@ The corpus is small and written by the authors: it shows each detector does what
 
 ## Limits
 
-- **Not a guarantee.** Detection is by shape. Known misses: a bare `TOKEN=value`, a base64- or hex-encoded key, a key split across lines or by spaces, a password in free prose with no label (a labelled one such as `new password: ...` is caught), values under the minimum length.
+- **Not a guarantee.** Detection is by shape. Known misses: a bare `TOKEN=value`, a hex-encoded key, base64 of UTF-16 text or beyond 2 MB at once, a key split across lines or by spaces, a password in free prose with no label (a labelled one such as `new password: ...` is caught), values under the minimum length.
 - **Known false alarms.** A bare 32-hex value followed by a space is shaped like a Twilio auth token (an `md5sum` line is redacted; invocation ids, md5 and etag values are skipped when the line says what they are). `password = getpass.getpass(...)` in code is redacted as a password assignment.
 - **A deliberate agent can get around it.** It can encode the output, split it, write it to a file and read it back, use a tool the hooks do not see, or edit its own hook configuration. ai-hooks stops accidents, not attacks; it is not a sandbox. [Details](docs/SECURITY-MODEL.md).
-- **Only what the hooks see.** Shell commands, and the tools the MCP server exposes. The agent's own file-read tool and other tools' output are not covered, except in pi, whose extension API lets ai-hooks redact the result of every tool.
+- **Only what the hooks see.** In Claude Code, Gemini CLI, Codex and pi that is the output of every tool; in opencode, shell commands; elsewhere, shell commands and the tools the MCP server exposes.
+- **Claude Code: failed commands and `@file`.** Claude Code lets no hook rewrite the output of a command that failed (non-zero exit): the guard still runs before it, and when a secret shows in the error ai-hooks tells the model not to repeat it and to ask you to rotate it. A file you attach with `@` is read without a tool call, so no hook sees it; `CLAUDE_CODE_DISABLE_FILE_MENTIONS=1` makes Claude Code read it with a tool instead.
+- **Masked files and edits.** An agent that saw a file masked could save the mask over the real value. In Claude Code, Gemini CLI and Codex the file-editing tools are checked and such an edit is refused. A shell command that rewrites the file (`cat > file <<EOF`) is not.
 - **Opaque commands.** Aliases, computed `eval` strings, scripts that read a secret and print it, and `X=$(cat file); echo "$X"` are not understood by the guard.
 - **Redaction happens after the command ran.** Side effects have happened; only what the model sees changes. Rotate anything that already leaked.
-- **Kimi Code, Cursor, Gemini CLI, Windsurf and Devin** cannot rewrite tool output: they get the guard only. Use `ai-hooks exec` for the other half.
+- **Kimi Code, Cursor, Windsurf and Devin** cannot rewrite tool output: they get the guard only. Use `ai-hooks exec` for the other half.
 - **`safe_run` / `exec` run commands as you.** Not a sandbox; `ai-hooks mcp --no-run` turns it off, `--allow-run REGEX` restricts it.
 - **Windows:** the binary builds for Windows; it has not been run there and the shell shim is bash/zsh only.
 - Not a secret manager. `scan` is a lightweight file scanner, not a history scanner.
